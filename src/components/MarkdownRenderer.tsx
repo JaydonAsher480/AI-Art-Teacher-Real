@@ -16,11 +16,11 @@ function parseInline(text: string): React.ReactNode[] {
       parts.push(text.slice(lastIndex, match.index));
     }
     if (match[2]) {
-      parts.push(<strong key={key++} className="font-bold italic">{match[2]}</strong>);
+      parts.push(<strong key={key++} className="font-bold italic text-deep-earth">{match[2]}</strong>);
     } else if (match[3]) {
-      parts.push(<strong key={key++} className="font-semibold">{match[3]}</strong>);
+      parts.push(<strong key={key++} className="font-semibold text-deep-earth">{match[3]}</strong>);
     } else if (match[4] || match[5]) {
-      parts.push(<em key={key++} className="italic">{match[4] || match[5]}</em>);
+      parts.push(<em key={key++} className="italic text-muted-brown">{match[4] || match[5]}</em>);
     }
     lastIndex = regex.lastIndex;
   }
@@ -43,32 +43,37 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
 
     if (line.startsWith("## ")) {
       const text = line.slice(3).trim();
-      let sectionClass = "text-stone-800";
-      let borderClass = "border-amber-400";
-      let dotClass = "bg-amber-400";
+      let sectionClass = "text-deep-earth";
+      let borderClass = "border-accent-amber";
+      let dotClass = "bg-accent-amber";
+      let bgClass = "bg-pastel-amber/30";
 
       if (text.toLowerCase().includes("strength")) {
-        sectionClass = "text-emerald-800";
-        borderClass = "border-emerald-400";
-        dotClass = "bg-emerald-400";
+        sectionClass = "text-pastel-sage-dark";
+        borderClass = "border-pastel-sage-dark";
+        dotClass = "bg-pastel-sage-dark";
+        bgClass = "bg-pastel-sage/30";
       } else if (text.toLowerCase().includes("opportunit") || text.toLowerCase().includes("growth")) {
-        sectionClass = "text-sky-800";
-        borderClass = "border-sky-400";
-        dotClass = "bg-sky-400";
+        sectionClass = "text-pastel-sky-dark";
+        borderClass = "border-pastel-sky-dark";
+        dotClass = "bg-pastel-sky-dark";
+        bgClass = "bg-pastel-sky/30";
       } else if (text.toLowerCase().includes("greeting") || text.toLowerCase().includes("welcome")) {
-        sectionClass = "text-amber-800";
-        borderClass = "border-amber-400";
-        dotClass = "bg-amber-400";
+        sectionClass = "text-accent-amber";
+        borderClass = "border-accent-amber";
+        dotClass = "bg-accent-amber";
+        bgClass = "bg-pastel-amber/30";
       } else if (text.toLowerCase().includes("final") || text.toLowerCase().includes("teacher")) {
-        sectionClass = "text-rose-800";
-        borderClass = "border-rose-400";
-        dotClass = "bg-rose-400";
+        sectionClass = "text-accent-rose";
+        borderClass = "border-accent-rose";
+        dotClass = "bg-accent-rose";
+        bgClass = "bg-pastel-blush/40";
       }
 
       elements.push(
         <div key={key++} className={`flex items-center gap-3 mt-7 mb-3 pb-2 border-b-2 ${borderClass}`}>
           <div className={`w-2.5 h-2.5 rounded-full ${dotClass} flex-shrink-0`} />
-          <h2 className={`text-lg font-bold tracking-wide uppercase ${sectionClass}`}>{text}</h2>
+          <h2 className={`text-base font-bold tracking-wide uppercase ${sectionClass}`}>{text}</h2>
         </div>
       );
       i++;
@@ -77,7 +82,7 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
 
     if (line.startsWith("# ")) {
       elements.push(
-        <h1 key={key++} className="text-2xl font-bold text-stone-900 mb-4">
+        <h1 key={key++} className="text-2xl font-display font-bold text-deep-earth mb-4">
           {parseInline(line.slice(2).trim())}
         </h1>
       );
@@ -87,7 +92,7 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
 
     if (line.startsWith("### ")) {
       elements.push(
-        <h3 key={key++} className="text-base font-semibold text-stone-700 mt-4 mb-1">
+        <h3 key={key++} className="text-base font-semibold text-muted-brown mt-4 mb-1">
           {parseInline(line.slice(4).trim())}
         </h3>
       );
@@ -96,7 +101,7 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
     }
 
     if (line.trim() === "---") {
-      elements.push(<hr key={key++} className="border-stone-200 my-5" />);
+      elements.push(<hr key={key++} className="border-sand my-5" />);
       i++;
       continue;
     }
@@ -106,8 +111,8 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
       while (i < lines.length && (lines[i].trim().startsWith("- ") || lines[i].trim().startsWith("* "))) {
         const itemText = lines[i].trim().slice(2);
         listItems.push(
-          <li key={key++} className="flex gap-2.5 text-stone-700 leading-relaxed">
-            <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />
+          <li key={key++} className="flex gap-2.5 text-deep-earth/90 leading-relaxed">
+            <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-accent-amber flex-shrink-0" />
             <span>{parseInline(itemText)}</span>
           </li>
         );
@@ -127,7 +132,7 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
     }
 
     elements.push(
-      <p key={key++} className="text-stone-700 leading-relaxed mb-3">
+      <p key={key++} className="text-deep-earth/90 leading-relaxed mb-3">
         {parseInline(line)}
       </p>
     );

@@ -1,43 +1,96 @@
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+
+const steps = [
+  "Examining composition and structure...",
+  "Analyzing color relationships and values...",
+  "Evaluating technique and medium...",
+  "Checking for AI-generated artifacts...",
+  "Crafting personalized feedback...",
+];
+
+const WHEEL_COLORS = ["#D97706", "#C5D3C2", "#E8D7D1", "#D6E4ED", "#FBE9CC", "#C97A85", "#8BAA8A"];
+
 export default function LoadingAnalysis() {
-  const steps = [
-    "Examining composition and structure...",
-    "Analyzing color relationships and values...",
-    "Evaluating technique and medium...",
-    "Identifying strengths and opportunities...",
-    "Crafting personalized feedback...",
-  ];
+  const [activeStep, setActiveStep] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setActiveStep((prev) => (prev < steps.length - 1 ? prev + 1 : prev));
+    }, 1400);
+    return () => clearInterval(interval);
+  }, []);
 
   return (
     <div className="flex flex-col items-center justify-center py-16 px-8 gap-8">
-      <div className="relative">
-        <div className="w-20 h-20 rounded-full border-4 border-stone-100 border-t-amber-400 animate-spin" />
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div className="w-10 h-10 rounded-full border-3 border-stone-100 border-b-amber-600 animate-spin" style={{ animationDirection: "reverse", animationDuration: "0.8s", borderWidth: "3px" }} />
+      {/* Spinning color wheel */}
+      <motion.div
+        initial={{ scale: 0.8, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        className="relative"
+      >
+        <div className="relative w-24 h-24">
+          {WHEEL_COLORS.map((color, i) => (
+            <motion.div
+              key={i}
+              className="absolute inset-0 rounded-full"
+              style={{
+                background: `conic-gradient(from ${i * (360 / WHEEL_COLORS.length)}deg, ${color} 0deg, ${color} ${360 / WHEEL_COLORS.length}deg, transparent ${360 / WHEEL_COLORS.length}deg)`,
+                mask: "radial-gradient(transparent 36%, black 38%)",
+                WebkitMask: "radial-gradient(transparent 36%, black 38%)",
+              }}
+              animate={{ rotate: 360 }}
+              transition={{ duration: 2.5, repeat: Infinity, ease: "linear", delay: i * 0.1 }}
+            />
+          ))}
+          <motion.div
+            className="absolute inset-0 flex items-center justify-center"
+            animate={{ rotate: -360 }}
+            transition={{ duration: 5, repeat: Infinity, ease: "linear" }}
+          >
+            <div className="w-8 h-8 rounded-full bg-cream shadow-inner-warm flex items-center justify-center">
+              <div className="w-3 h-3 rounded-full bg-accent-amber/40" />
+            </div>
+          </motion.div>
         </div>
-      </div>
+      </motion.div>
 
       <div className="text-center space-y-2">
-        <p className="text-stone-800 font-semibold text-lg">Your Master Art Teacher is reviewing your work</p>
-        <p className="text-stone-400 text-sm">This takes a moment — great feedback deserves careful consideration</p>
+        <p className="text-deep-earth font-display font-bold text-lg">Your Master Art Teacher is reviewing your work</p>
+        <p className="text-muted-brown text-sm">This takes a moment — great feedback deserves careful consideration</p>
       </div>
 
       <div className="w-full max-w-sm space-y-2.5">
         {steps.map((step, i) => (
-          <div
+          <motion.div
             key={step}
-            className="flex items-center gap-3 text-sm text-stone-500"
-            style={{
-              animation: `fadeInSlide 0.5s ease-out ${i * 0.4}s both`,
+            initial={{ opacity: 0, x: -10 }}
+            animate={{
+              opacity: i <= activeStep ? 1 : 0.35,
+              x: 0,
             }}
+            transition={{ delay: i * 0.1 }}
+            className="flex items-center gap-3 text-sm text-deep-earth"
           >
-            <div
-              className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0"
-              style={{
-                animation: `pulse 1.5s ease-in-out ${i * 0.4}s infinite`,
-              }}
-            />
-            {step}
-          </div>
+            <div className="w-1.5 h-1.5 rounded-full flex-shrink-0">
+              {i < activeStep ? (
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="w-1.5 h-1.5 rounded-full bg-pastel-sage-dark"
+                />
+              ) : i === activeStep ? (
+                <motion.div
+                  className="w-1.5 h-1.5 rounded-full bg-accent-amber"
+                  animate={{ scale: [1, 1.6, 1], opacity: [1, 0.4, 1] }}
+                  transition={{ duration: 1.5, repeat: Infinity }}
+                />
+              ) : (
+                <div className="w-1.5 h-1.5 rounded-full bg-warm-taupe/30" />
+              )}
+            </div>
+            <span className={i <= activeStep ? "font-medium" : ""}>{step}</span>
+          </motion.div>
         ))}
       </div>
     </div>
