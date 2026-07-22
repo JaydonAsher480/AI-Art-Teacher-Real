@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Send, MessageCircle, Coins, Loader2 } from "lucide-react";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
@@ -64,7 +64,7 @@ export default function FollowupChat({ artworkContext, onTokensEarned, apiBase, 
         else if (next % 2 === 0) onTokensEarned(2, "Continued conversation");
         return next;
       });
-    } catch (err) {
+    } catch {
       setMessages([
         ...newMessages,
         { role: "assistant", content: "I apologize — I had trouble responding to that. Please try again." },
@@ -81,8 +81,10 @@ export default function FollowupChat({ artworkContext, onTokensEarned, apiBase, 
         animate={{ opacity: 1, y: 0 }}
         className="mt-5"
       >
-        <div className="bg-pastel-sky/20 border border-pastel-sky-dark/30 rounded-2xl p-5 text-center">
-          <MessageCircle size={24} className="text-pastel-sky-dark mx-auto mb-2" />
+        <div className="bg-gradient-to-br from-pastel-sky/40 to-pastel-lavender/30 border border-accent-sky/30 rounded-2xl p-5 text-center">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-accent-sky to-accent-lavender flex items-center justify-center mx-auto mb-2 shadow-glow-sage">
+            <MessageCircle size={20} className="text-white" />
+          </div>
           <p className="text-deep-earth font-semibold text-sm">Want to dig deeper?</p>
           <p className="text-muted-brown text-xs mt-1 mb-3">
             Ask follow-up questions about the feedback to earn bonus tokens
@@ -92,7 +94,7 @@ export default function FollowupChat({ artworkContext, onTokensEarned, apiBase, 
               <button
                 key={q}
                 onClick={() => setInput(q)}
-                className="text-xs bg-white/60 hover:bg-white text-muted-brown hover:text-deep-earth border border-sand/50 rounded-full px-3 py-1.5 transition-colors"
+                className="text-xs bg-white/70 hover:bg-white text-muted-brown hover:text-deep-earth border border-sand/50 rounded-full px-3 py-1.5 transition-colors"
               >
                 {q}
               </button>
@@ -107,10 +109,10 @@ export default function FollowupChat({ artworkContext, onTokensEarned, apiBase, 
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mt-5 bg-white/60 backdrop-blur-sm rounded-2xl border border-sand/50 shadow-card-soft overflow-hidden"
+      className="mt-5 bg-white/70 backdrop-blur-sm rounded-2xl border border-accent-sky/20 shadow-card-soft overflow-hidden"
     >
-      <div className="bg-pastel-sky/20 px-5 py-3 border-b border-pastel-sky-dark/20 flex items-center gap-2">
-        <MessageCircle size={16} className="text-pastel-sky-dark" />
+      <div className="bg-gradient-to-r from-pastel-sky/40 to-pastel-lavender/30 px-5 py-3 border-b border-accent-sky/20 flex items-center gap-2">
+        <MessageCircle size={16} className="text-accent-sky" />
         <span className="text-sm font-semibold text-deep-earth">Continue the conversation</span>
         <span className="ml-auto flex items-center gap-1 text-xs text-muted-brown">
           <Coins size={12} className="text-accent-amber" />
@@ -130,8 +132,8 @@ export default function FollowupChat({ artworkContext, onTokensEarned, apiBase, 
               <div
                 className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${
                   msg.role === "user"
-                    ? "bg-accent-amber text-white rounded-br-sm"
-                    : "bg-pastel-butter/50 text-deep-earth rounded-bl-sm"
+                    ? "bg-gradient-to-r from-accent-amber to-accent-coral text-white rounded-br-sm"
+                    : "bg-gradient-to-br from-pastel-butter to-pastel-amber/30 text-deep-earth rounded-bl-sm"
                 }`}
               >
                 {msg.role === "assistant" ? (
@@ -148,8 +150,8 @@ export default function FollowupChat({ artworkContext, onTokensEarned, apiBase, 
 
         {loading && (
           <div className="flex justify-start">
-            <div className="bg-pastel-butter/50 rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-2">
-              <Loader2 size={14} className="animate-spin text-muted-brown" />
+            <div className="bg-gradient-to-br from-pastel-butter to-pastel-amber/30 rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-2">
+              <Loader2 size={14} className="animate-spin text-accent-amber" />
               <span className="text-sm text-muted-brown">Thinking...</span>
             </div>
           </div>
@@ -168,7 +170,7 @@ export default function FollowupChat({ artworkContext, onTokensEarned, apiBase, 
         <button
           onClick={handleSend}
           disabled={!input.trim() || loading}
-          className="bg-accent-amber hover:bg-accent-amber/90 disabled:opacity-30 disabled:cursor-not-allowed text-white rounded-full p-2 transition-colors"
+          className="bg-gradient-to-r from-accent-amber to-accent-coral hover:from-accent-amber-deep hover:to-accent-rose disabled:opacity-30 disabled:cursor-not-allowed text-white rounded-full p-2 transition-all shadow-glow-amber"
           aria-label="Send message"
         >
           <Send size={16} />

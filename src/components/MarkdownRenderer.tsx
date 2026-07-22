@@ -43,37 +43,32 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
 
     if (line.startsWith("## ")) {
       const text = line.slice(3).trim();
-      let sectionClass = "text-deep-earth";
-      let borderClass = "border-accent-amber";
-      let dotClass = "bg-accent-amber";
-      let bgClass = "bg-pastel-amber/30";
+      let textColor = "text-accent-amber-deep";
+      let borderColor = "border-accent-amber";
+      let dotColor = "bg-accent-amber";
 
       if (text.toLowerCase().includes("strength")) {
-        sectionClass = "text-pastel-sage-dark";
-        borderClass = "border-pastel-sage-dark";
-        dotClass = "bg-pastel-sage-dark";
-        bgClass = "bg-pastel-sage/30";
+        textColor = "text-accent-sage";
+        borderColor = "border-accent-sage";
+        dotColor = "bg-accent-sage";
       } else if (text.toLowerCase().includes("opportunit") || text.toLowerCase().includes("growth")) {
-        sectionClass = "text-pastel-sky-dark";
-        borderClass = "border-pastel-sky-dark";
-        dotClass = "bg-pastel-sky-dark";
-        bgClass = "bg-pastel-sky/30";
+        textColor = "text-accent-sky";
+        borderColor = "border-accent-sky";
+        dotColor = "bg-accent-sky";
       } else if (text.toLowerCase().includes("greeting") || text.toLowerCase().includes("welcome")) {
-        sectionClass = "text-accent-amber";
-        borderClass = "border-accent-amber";
-        dotClass = "bg-accent-amber";
-        bgClass = "bg-pastel-amber/30";
+        textColor = "text-accent-amber-deep";
+        borderColor = "border-accent-amber";
+        dotColor = "bg-accent-amber";
       } else if (text.toLowerCase().includes("final") || text.toLowerCase().includes("teacher")) {
-        sectionClass = "text-accent-rose";
-        borderClass = "border-accent-rose";
-        dotClass = "bg-accent-rose";
-        bgClass = "bg-pastel-blush/40";
+        textColor = "text-accent-rose";
+        borderColor = "border-accent-rose";
+        dotColor = "bg-accent-rose";
       }
 
       elements.push(
-        <div key={key++} className={`flex items-center gap-3 mt-7 mb-3 pb-2 border-b-2 ${borderClass}`}>
-          <div className={`w-2.5 h-2.5 rounded-full ${dotClass} flex-shrink-0`} />
-          <h2 className={`text-base font-bold tracking-wide uppercase ${sectionClass}`}>{text}</h2>
+        <div key={key++} className={`flex items-center gap-3 mt-7 mb-3 pb-2 border-b-2 ${borderColor}`}>
+          <div className={`w-3 h-3 rounded-full ${dotColor} flex-shrink-0 shadow-sm`} />
+          <h2 className={`text-base font-bold tracking-wide uppercase ${textColor}`}>{text}</h2>
         </div>
       );
       i++;
@@ -112,17 +107,13 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
         const itemText = lines[i].trim().slice(2);
         listItems.push(
           <li key={key++} className="flex gap-2.5 text-deep-earth/90 leading-relaxed">
-            <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-accent-amber flex-shrink-0" />
+            <span className="mt-1.5 w-2 h-2 rounded-full bg-gradient-to-r from-accent-amber to-accent-coral flex-shrink-0" />
             <span>{parseInline(itemText)}</span>
           </li>
         );
         i++;
       }
-      elements.push(
-        <ul key={key++} className="space-y-2.5 my-3 pl-1">
-          {listItems}
-        </ul>
-      );
+      elements.push(<ul key={key++} className="space-y-2.5 my-3 pl-1">{listItems}</ul>);
       continue;
     }
 

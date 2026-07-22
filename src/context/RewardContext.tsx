@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
 
 export type StickerPack = "starter" | "nature" | "cosmic";
-export type ThemeName = "cream" | "blossom" | "ocean";
+export type ThemeName = "blossom" | "ocean";
 
 export interface UnlockState {
   stickerPacks: Record<StickerPack, boolean>;
@@ -70,6 +70,13 @@ function computeUnlocks(totalEarned: number): UnlockState {
   return unlocks;
 }
 
+function checkThreshold(state: UnlockState, threshold: typeof UNLOCK_THRESHOLDS[0]): boolean {
+  if (threshold.type === "stickerPack") return state.stickerPacks[threshold.value as StickerPack];
+  if (threshold.type === "background") return state.animatedBackground;
+  if (threshold.type === "theme") return state.premiumThemes.includes(threshold.value as ThemeName);
+  return false;
+}
+
 function findNewlyUnlocked(oldState: UnlockState, newState: UnlockState): string | null {
   for (const threshold of UNLOCK_THRESHOLDS) {
     const wasUnlocked = checkThreshold(oldState, threshold);
@@ -77,13 +84,6 @@ function findNewlyUnlocked(oldState: UnlockState, newState: UnlockState): string
     if (isUnlocked && !wasUnlocked) return threshold.label;
   }
   return null;
-}
-
-function checkThreshold(state: UnlockState, threshold: typeof UNLOCK_THRESHOLDS[0]): boolean {
-  if (threshold.type === "stickerPack") return state.stickerPacks[threshold.value as StickerPack];
-  if (threshold.type === "background") return state.animatedBackground;
-  if (threshold.type === "theme") return state.premiumThemes.includes(threshold.value as ThemeName);
-  return false;
 }
 
 const RewardContext = createContext<RewardContextValue | null>(null);

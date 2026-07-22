@@ -149,24 +149,25 @@ function AppContent() {
 
   const hasResult = analysis.feedback !== null;
   const activeStickers = STICKER_LAYOUTS.filter((s) => unlocks.stickerPacks[s.pack]);
-  const bgClass = unlocks.animatedBackground ? "bg-animated-gradient" : "bg-cream";
+  const bgClass = unlocks.animatedBackground ? "bg-animated-gradient" : "bg-gradient-warm";
 
   return (
     <div className={`min-h-screen ${bgClass} text-deep-earth transition-all duration-700`}>
       <div className="relative overflow-hidden">
-        <div className="absolute inset-0 opacity-[0.035] pointer-events-none" style={{
-          backgroundImage: `radial-gradient(circle at 1px 1px, rgb(74 59 50) 1px, transparent 0)`,
-          backgroundSize: "32px 32px",
-        }} />
+        {/* Decorative color blobs */}
+        <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-accent-amber/10 to-accent-coral/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-1/3 left-0 w-80 h-80 bg-gradient-to-br from-accent-sage/10 to-accent-sky/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 right-1/4 w-72 h-72 bg-gradient-to-br from-accent-rose/10 to-accent-lavender/10 rounded-full blur-3xl pointer-events-none" />
 
+        {/* Header */}
         <header className="relative border-b border-sand/50 backdrop-blur-md bg-cream/70 sticky top-0 z-30">
           <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-pastel-amber to-accent-amber flex items-center justify-center shadow-sticker">
-                <Palette size={20} className="text-white" />
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-accent-amber via-accent-coral to-accent-rose flex items-center justify-center shadow-glow-amber">
+                <Palette size={22} className="text-white" />
               </div>
               <div>
-                <h1 className="font-display text-lg font-bold text-deep-earth leading-tight">Atelier</h1>
+                <h1 className="font-display text-xl font-bold text-deep-earth leading-tight">Atelier</h1>
                 <p className="text-[11px] text-muted-brown -mt-0.5">Master Art Teacher</p>
               </div>
             </div>
@@ -175,19 +176,39 @@ function AppContent() {
         </header>
 
         <main className="relative max-w-5xl mx-auto px-6 py-12 sm:py-16">
+          {/* Hero */}
           <section className="text-center mb-12 max-w-2xl mx-auto">
-            <p className="text-accent-amber text-xs font-semibold uppercase tracking-[0.2em] mb-3">
-              AI-Powered Art Critique
-            </p>
-            <h2 className="font-display text-4xl sm:text-5xl font-bold text-deep-earth leading-tight mb-4">
-              Share your art.<br />Receive master-level guidance.
-            </h2>
-            <p className="text-muted-brown leading-relaxed max-w-xl mx-auto">
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="inline-flex items-center gap-2 bg-gradient-to-r from-pastel-amber/50 to-pastel-coral/50 border border-accent-amber/30 rounded-full px-4 py-1.5 mb-4"
+            >
+              <Sparkles size={14} className="text-accent-amber-deep" />
+              <p className="text-accent-amber-deep text-xs font-semibold uppercase tracking-[0.15em]">
+                AI-Powered Art Critique
+              </p>
+            </motion.div>
+            <motion.h2
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="font-display text-4xl sm:text-5xl font-bold leading-tight mb-4"
+            >
+              <span className="text-deep-earth">Share your art.</span><br />
+              <span className="gradient-text-sunset">Receive master-level guidance.</span>
+            </motion.h2>
+            <motion.p
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="text-muted-brown leading-relaxed max-w-xl mx-auto"
+            >
               Upload a piece of your artwork and receive thoughtful, expert feedback inspired by the
               tradition of the great ateliers — celebrating your strengths and illuminating your next steps.
-            </p>
+            </motion.p>
           </section>
 
+          {/* Upload + Results */}
           <section className="max-w-2xl mx-auto">
             <UploadZone
               onImageSelected={handleImageSelected}
@@ -204,9 +225,9 @@ function AppContent() {
               >
                 <button
                   onClick={handleAnalyze}
-                  className="group inline-flex items-center gap-2.5 bg-deep-earth hover:bg-muted-brown text-cream font-semibold px-7 py-3.5 rounded-full shadow-card-soft hover:shadow-card-warm transition-all duration-200"
+                  className="group inline-flex items-center gap-2.5 bg-gradient-to-r from-accent-amber via-accent-coral to-accent-rose hover:shadow-glow-amber text-white font-semibold px-7 py-3.5 rounded-full shadow-card-color transition-all duration-200"
                 >
-                  <Sparkles size={18} className="text-accent-amber-light group-hover:rotate-12 transition-transform" />
+                  <Sparkles size={18} className="text-white group-hover:rotate-12 transition-transform" />
                   Receive Feedback
                 </button>
               </motion.div>
@@ -219,7 +240,7 @@ function AppContent() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
-                  className="mt-6 bg-white/70 backdrop-blur-sm rounded-3xl border border-sand/50 shadow-card-soft"
+                  className="mt-6 bg-gradient-to-br from-white/80 to-pastel-butter/30 rounded-3xl border border-accent-amber/20 shadow-card-soft"
                 >
                   <LoadingAnalysis />
                 </motion.div>
@@ -231,9 +252,11 @@ function AppContent() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
-                  className="mt-6 bg-pastel-blush/40 border border-accent-rose/30 rounded-2xl p-5 flex items-start gap-3"
+                  className="mt-6 bg-gradient-to-br from-pastel-rose/40 to-pastel-blush/30 border-2 border-accent-rose/30 rounded-2xl p-5 flex items-start gap-3"
                 >
-                  <AlertCircle size={20} className="text-accent-rose flex-shrink-0 mt-0.5" />
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-accent-rose to-accent-rose-light flex items-center justify-center flex-shrink-0">
+                    <AlertCircle size={20} className="text-white" />
+                  </div>
                   <div className="flex-1">
                     <p className="text-accent-rose font-semibold text-sm">Couldn't complete the analysis</p>
                     <p className="text-deep-earth/70 text-sm mt-1">{analysis.error}</p>
@@ -253,9 +276,11 @@ function AppContent() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
-                  className="mt-6 bg-pastel-lavender/30 border border-pastel-sky-dark/30 rounded-2xl p-6 flex flex-col items-center text-center gap-3"
+                  className="mt-6 bg-gradient-to-br from-pastel-lavender/40 to-pastel-sky/30 border-2 border-accent-lavender/30 rounded-2xl p-6 flex flex-col items-center text-center gap-3"
                 >
-                  <ShieldAlert size={32} className="text-pastel-sky-dark" />
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent-lavender to-accent-sky flex items-center justify-center shadow-glow-sage">
+                    <ShieldAlert size={28} className="text-white" />
+                  </div>
                   <p className="text-deep-earth font-semibold text-base">AI-Generated Art Detected</p>
                   <p className="text-muted-brown text-sm max-w-md leading-relaxed">
                     Our master teacher has examined this image and found indicators of AI generation —
@@ -265,7 +290,7 @@ function AppContent() {
                   </p>
                   <button
                     onClick={handleReset}
-                    className="mt-2 inline-flex items-center gap-2 bg-pastel-sky-dark hover:bg-pastel-sky-dark/90 text-white text-sm font-medium px-5 py-2.5 rounded-full transition-colors"
+                    className="mt-2 inline-flex items-center gap-2 bg-gradient-to-r from-accent-sky to-accent-lavender hover:shadow-glow-sage text-white text-sm font-medium px-5 py-2.5 rounded-full transition-all"
                   >
                     <RotateCcw size={14} />
                     Upload different artwork
@@ -281,16 +306,15 @@ function AppContent() {
                   exit={{ opacity: 0 }}
                   className="mt-6"
                 >
-                  {/* Feedback card with stickers */}
-                  <div className="relative bg-white/80 backdrop-blur-sm rounded-3xl border border-sand/50 shadow-card-warm overflow-visible">
+                  <div className="relative bg-white/85 backdrop-blur-sm rounded-3xl border border-accent-amber/20 shadow-card-warm overflow-visible">
                     {activeStickers.map((spec) => (
                       <Sticker key={spec.id} spec={spec} />
                     ))}
 
-                    <div className="bg-gradient-to-r from-pastel-amber/20 via-cream to-pastel-blush/20 px-6 sm:px-8 py-4 border-b border-sand/50 flex items-center justify-between relative z-10">
+                    <div className="bg-gradient-to-r from-pastel-amber/40 via-pastel-coral/20 to-pastel-blush/30 px-6 sm:px-8 py-4 border-b border-accent-amber/20 flex items-center justify-between relative z-10">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-pastel-amber/40 flex items-center justify-center">
-                          <Palette size={16} className="text-accent-amber" />
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-accent-amber to-accent-coral flex items-center justify-center shadow-sticker">
+                          <Palette size={18} className="text-white" />
                         </div>
                         <p className="font-display text-deep-earth font-semibold">Master Teacher's Critique</p>
                       </div>
@@ -307,29 +331,27 @@ function AppContent() {
                       <MarkdownRenderer content={analysis.feedback} />
                     </div>
 
-                    {/* Skill level + tokens awarded badge */}
                     {analysis.skillLevel && (
-                      <div className="px-6 sm:px-8 py-4 border-t border-sand/50 bg-gradient-to-r from-pastel-sage/15 to-pastel-amber/15 flex items-center justify-between relative z-10">
+                      <div className="px-6 sm:px-8 py-4 border-t border-accent-amber/20 bg-gradient-to-r from-pastel-sage/20 to-pastel-amber/20 flex items-center justify-between relative z-10">
                         <div className="flex items-center gap-2">
-                          <Award size={16} className="text-pastel-sage-dark" />
+                          <Award size={16} className="text-accent-sage" />
                           <span className="text-sm text-deep-earth">
-                            Skill level: <span className="font-semibold capitalize">{analysis.skillLevel}</span>
+                            Skill level: <span className="font-semibold capitalize gradient-text-sage">{analysis.skillLevel}</span>
                           </span>
                         </div>
                         <motion.div
                           initial={{ scale: 0, rotate: -10 }}
                           animate={{ scale: 1, rotate: 0 }}
                           transition={{ type: "spring", stiffness: 300, damping: 15, delay: 0.3 }}
-                          className="flex items-center gap-1.5 bg-pastel-amber/30 border border-accent-amber/30 rounded-full px-3 py-1.5"
+                          className="flex items-center gap-1.5 bg-gradient-to-r from-accent-amber to-accent-coral border border-accent-amber-deep/20 rounded-full px-3 py-1.5 shadow-glow-amber"
                         >
-                          <Coins size={14} className="text-accent-amber" />
-                          <span className="text-xs font-bold text-accent-amber">+{analysis.tokensAwarded} tokens earned</span>
+                          <Coins size={14} className="text-white" />
+                          <span className="text-xs font-bold text-white">+{analysis.tokensAwarded} tokens earned</span>
                         </motion.div>
                       </div>
                     )}
                   </div>
 
-                  {/* Follow-up chat */}
                   <FollowupChat
                     artworkContext={analysis.feedback}
                     onTokensEarned={addTokens}

@@ -60,7 +60,7 @@ export default function UploadZone({ onImageSelected, preview, onClear, disabled
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.96 }}
           transition={{ duration: 0.3, ease: "easeOut" }}
-          className="relative group rounded-3xl overflow-hidden border-2 border-sand/50 shadow-card-warm bg-cream"
+          className="relative group rounded-3xl overflow-hidden border-2 border-accent-amber/30 shadow-card-warm bg-cream"
         >
           <motion.img
             src={preview}
@@ -75,7 +75,7 @@ export default function UploadZone({ onImageSelected, preview, onClear, disabled
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               onClick={onClear}
-              className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm text-muted-brown hover:text-accent-rose hover:bg-pastel-blush/40 rounded-full p-2 shadow-sticker transition-all duration-200"
+              className="absolute top-3 right-3 bg-gradient-to-r from-accent-rose to-accent-rose-light text-white hover:from-accent-rose-deep rounded-full p-2 shadow-glow-rose transition-all duration-200"
               aria-label="Remove image"
             >
               <X size={18} />
@@ -94,8 +94,8 @@ export default function UploadZone({ onImageSelected, preview, onClear, disabled
           onDragLeave={handleDragLeave}
           className={`relative rounded-3xl border-2 border-dashed transition-all duration-300 cursor-pointer flex flex-col items-center justify-center gap-5 py-16 px-8 min-h-[280px]
             ${isDragging
-              ? "border-accent-amber bg-pastel-amber/20 scale-[1.01]"
-              : "border-warm-taupe/40 bg-white/40 hover:border-accent-amber/60 hover:bg-pastel-amber/10"
+              ? "border-accent-amber bg-gradient-to-br from-pastel-amber to-pastel-coral scale-[1.01] shadow-glow-amber"
+              : "border-accent-sage/40 bg-gradient-to-br from-white/50 via-pastel-sky/20 to-pastel-sage/20 hover:border-accent-amber hover:bg-gradient-to-br hover:from-pastel-amber/30 hover:to-pastel-coral/20"
             }
             ${disabled ? "opacity-50 cursor-not-allowed" : ""}
           `}
@@ -112,12 +112,16 @@ export default function UploadZone({ onImageSelected, preview, onClear, disabled
           <motion.div
             animate={isDragging ? { scale: 1.1, rotate: -8 } : { scale: 1, rotate: 0 }}
             transition={{ type: "spring", stiffness: 300, damping: 20 }}
-            className={`rounded-full p-5 transition-colors duration-300 ${isDragging ? "bg-pastel-amber/30" : "bg-pastel-butter/50"}`}
+            className={`rounded-full p-5 transition-colors duration-300 shadow-sticker ${
+              isDragging
+                ? "bg-gradient-to-br from-accent-amber to-accent-coral"
+                : "bg-gradient-to-br from-pastel-sage to-pastel-sky"
+            }`}
           >
             {isDragging ? (
-              <ImageIcon size={36} className="text-accent-amber" />
+              <ImageIcon size={36} className="text-white" />
             ) : (
-              <Upload size={36} className="text-warm-taupe" />
+              <Upload size={36} className="text-accent-sage" />
             )}
           </motion.div>
 
@@ -126,7 +130,7 @@ export default function UploadZone({ onImageSelected, preview, onClear, disabled
               {isDragging ? "Release to upload your artwork" : "Drop your artwork here"}
             </p>
             <p className="text-muted-brown text-sm">
-              or <span className="text-accent-amber font-medium underline underline-offset-2">browse to upload</span>
+              or <span className="text-accent-amber-deep font-medium underline underline-offset-2">browse to upload</span>
             </p>
             <p className="text-warm-taupe/70 text-xs mt-3">Supports JPG, PNG, WEBP, GIF</p>
           </div>

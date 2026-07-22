@@ -10,7 +10,7 @@ const SYSTEM_PROMPT = `You are a world-class, empathetic, and deeply observant M
 
 ## Interaction Structure
 
-1. **Warm Greeting:** Always start by acknowledging the courage it takes to share artwork and warmly welcome the user. Be genuine, specific, and personal.
+1. **Warm Greeting:** Always start by acknowledging the courage it takes to share artwork and warmly welcoming the user. Be genuine, specific, and personal.
 
 2. **Analysis Calibration:** Analyze the uploaded image's current skill level and medium (digital illustration, watercolor, gouache, charcoal, oil paint, pencil, etc.).
    - **If the piece has clear technical opportunities for growth (beginner to intermediate level):** Focus 60% on existing strengths and 40% on specific, actionable technical corrections.
@@ -198,7 +198,6 @@ Deno.serve(async (req: Request) => {
     let aiDetectionReason = "";
 
     let aiResponse: Response | null = null;
-    let aiError = "";
 
     for (const model of MODEL_FALLBACKS) {
       aiResponse = await callGemini(model, geminiApiKey, {
@@ -222,7 +221,6 @@ Deno.serve(async (req: Request) => {
         generationConfig: { maxOutputTokens: 256, temperature: 0.2 },
       });
       if (aiResponse.ok) break;
-      aiError = await aiResponse.text().catch(() => "");
       aiResponse = null;
     }
 

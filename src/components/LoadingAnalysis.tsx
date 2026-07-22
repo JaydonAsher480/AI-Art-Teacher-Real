@@ -9,7 +9,7 @@ const steps = [
   "Crafting personalized feedback...",
 ];
 
-const WHEEL_COLORS = ["#D97706", "#C5D3C2", "#E8D7D1", "#D6E4ED", "#FBE9CC", "#C97A85", "#8BAA8A"];
+const WHEEL_COLORS = ["#E8A93D", "#7BA88E", "#D97B8E", "#6BA3C7", "#F5C557", "#E8896B", "#9B7FB8"];
 
 export default function LoadingAnalysis() {
   const [activeStep, setActiveStep] = useState(0);
@@ -23,7 +23,6 @@ export default function LoadingAnalysis() {
 
   return (
     <div className="flex flex-col items-center justify-center py-16 px-8 gap-8">
-      {/* Spinning color wheel */}
       <motion.div
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -49,7 +48,7 @@ export default function LoadingAnalysis() {
             transition={{ duration: 5, repeat: Infinity, ease: "linear" }}
           >
             <div className="w-8 h-8 rounded-full bg-cream shadow-inner-warm flex items-center justify-center">
-              <div className="w-3 h-3 rounded-full bg-accent-amber/40" />
+              <div className="w-3 h-3 rounded-full bg-gradient-to-br from-accent-amber to-accent-rose" />
             </div>
           </motion.div>
         </div>
@@ -65,23 +64,16 @@ export default function LoadingAnalysis() {
           <motion.div
             key={step}
             initial={{ opacity: 0, x: -10 }}
-            animate={{
-              opacity: i <= activeStep ? 1 : 0.35,
-              x: 0,
-            }}
+            animate={{ opacity: i <= activeStep ? 1 : 0.35, x: 0 }}
             transition={{ delay: i * 0.1 }}
             className="flex items-center gap-3 text-sm text-deep-earth"
           >
             <div className="w-1.5 h-1.5 rounded-full flex-shrink-0">
               {i < activeStep ? (
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  className="w-1.5 h-1.5 rounded-full bg-pastel-sage-dark"
-                />
+                <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="w-1.5 h-1.5 rounded-full bg-accent-sage" />
               ) : i === activeStep ? (
                 <motion.div
-                  className="w-1.5 h-1.5 rounded-full bg-accent-amber"
+                  className="w-1.5 h-1.5 rounded-full bg-gradient-to-r from-accent-amber to-accent-coral"
                   animate={{ scale: [1, 1.6, 1], opacity: [1, 0.4, 1] }}
                   transition={{ duration: 1.5, repeat: Infinity }}
                 />
