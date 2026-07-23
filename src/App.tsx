@@ -9,6 +9,9 @@ import TokenHud from "@/components/TokenHud";
 import UnlockToast from "@/components/UnlockToast";
 import Sticker, { STICKER_LAYOUTS } from "@/components/Stickers";
 import { RewardProvider, useReward } from "@/context/RewardContext";
+import { SeasonProvider, useSeason } from "@/context/SeasonContext";
+import SeasonalBackground from "@/components/SeasonalBackground";
+import SeasonalControl from "@/components/SeasonalControl";
 
 interface AnalysisState {
   loading: boolean;
@@ -40,6 +43,7 @@ const SKILL_TOKEN_MAP: Record<string, number> = {
 
 function AppContent() {
   const { tokens, unlocks, addTokens } = useReward();
+  const { season } = useSeason();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisState>(INITIAL_STATE);
@@ -149,12 +153,13 @@ function AppContent() {
 
   const hasResult = analysis.feedback !== null;
   const activeStickers = STICKER_LAYOUTS.filter((s) => unlocks.stickerPacks[s.pack]);
-  const bgClass = unlocks.animatedBackground ? "bg-animated-gradient" : "bg-gradient-warm";
+  const isWinter = season === "WINTER";
 
   return (
-    <div className={`min-h-screen ${bgClass} text-deep-earth transition-all duration-700`}>
+    <div className={`min-h-screen relative text-deep-earth transition-all duration-700 ${isWinter ? "text-cream" : ""}`}>
+      <SeasonalBackground />
+
       <div className="relative overflow-hidden">
-        {/* Decorative color blobs */}
         <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-accent-amber/10 to-accent-coral/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute top-1/3 left-0 w-80 h-80 bg-gradient-to-br from-accent-sage/10 to-accent-sky/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 right-1/4 w-72 h-72 bg-gradient-to-br from-accent-rose/10 to-accent-lavender/10 rounded-full blur-3xl pointer-events-none" />
@@ -163,15 +168,18 @@ function AppContent() {
         <header className="relative border-b border-sand/50 backdrop-blur-md bg-cream/70 sticky top-0 z-30">
           <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-accent-amber via-accent-coral to-accent-rose flex items-center justify-center shadow-glow-amber">
+              <div className={`w-11 h-11 rounded-2xl bg-gradient-to-br from-accent-amber via-accent-coral to-accent-rose flex items-center justify-center shadow-glow-amber`}>
                 <Palette size={22} className="text-white" />
               </div>
               <div>
-                <h1 className="font-display text-xl font-bold text-deep-earth leading-tight">Atelier</h1>
-                <p className="text-[11px] text-muted-brown -mt-0.5">Master Art Teacher</p>
+                <h1 className={`font-display text-xl font-bold leading-tight ${isWinter ? "text-cream" : "text-deep-earth"}`}>Atelier</h1>
+                <p className={`text-[11px] -mt-0.5 ${isWinter ? "text-cream/60" : "text-muted-brown"}`}>Master Art Teacher</p>
               </div>
             </div>
-            <TokenHud />
+            <div className="flex items-center gap-3">
+              <SeasonalControl />
+              <TokenHud />
+            </div>
           </div>
         </header>
 
@@ -385,8 +393,10 @@ function AppContent() {
 
 export default function App() {
   return (
-    <RewardProvider>
-      <AppContent />
-    </RewardProvider>
+    <SeasonProvider>
+      <RewardProvider>
+        <AppContent />
+      </RewardProvider>
+    </SeasonProvider>
   );
 }

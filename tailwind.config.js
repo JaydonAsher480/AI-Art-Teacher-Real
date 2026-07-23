@@ -62,6 +62,11 @@ export default {
         'gradient-coral-rose': 'linear-gradient(135deg, #E8896B 0%, #D97B8E 100%)',
         'gradient-peach-amber': 'linear-gradient(135deg, #F0A878 0%, #E8A93D 100%)',
         'gradient-mint-sage': 'linear-gradient(135deg, #5BAE7E 0%, #7BA88E 100%)',
+        // Seasonal gradients
+        'gradient-season-spring': 'linear-gradient(135deg, #D6E4ED 0%, #E8D7D1 100%)',
+        'gradient-season-summer': 'linear-gradient(135deg, #F7EBE1 0%, #C5D3C2 100%)',
+        'gradient-season-autumn': 'linear-gradient(135deg, #C8B6A6 0%, #7C6A58 100%)',
+        'gradient-season-winter': 'linear-gradient(135deg, #4A3B32 0%, #A4907C 100%)',
       },
       boxShadow: {
         'sticker': '0 4px 10px -2px rgba(74, 59, 50, 0.12), 0 2px 6px -1px rgba(74, 59, 50, 0.08)',
