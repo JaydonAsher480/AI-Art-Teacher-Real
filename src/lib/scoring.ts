@@ -21,11 +21,19 @@ export const ANALOG_BONUS = 50;
 export const EXPERIMENTATION_BONUS = 30;
 export const AI_PENALTY = 15;
 
+export interface CritiquePin {
+  x: number;
+  y: number;
+  label: string;
+  advice: string;
+}
+
 export interface AnalysisMetadata {
   skillLevel: string;
   mediumMatch: boolean;
   isAnalog: boolean;
   experimentationLevel: "high" | "medium" | "low";
+  critiquePins: CritiquePin[];
 }
 
 export interface TokenBreakdownLine {

@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Palette, Sparkles, AlertCircle, RotateCcw, Coins, ShieldAlert, Award, Store, FlaskConical, Hand } from "lucide-react";
+import { Palette, Sparkles, AlertCircle, RotateCcw, Coins, ShieldAlert, Award, Store, FlaskConical, Hand, GalleryHorizontalEnd, ImagePlus } from "lucide-react";
 import UploadZone from "@/components/UploadZone";
 import LoadingAnalysis from "@/components/LoadingAnalysis";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
@@ -14,25 +14,32 @@ import PremiumBackground from "@/components/PremiumBackground";
 import TokenShop from "@/components/TokenShop";
 import PreferredMediumSelector from "@/components/PreferredMediumSelector";
 import MasterpieceModal from "@/components/MasterpieceModal";
+import Portfolio from "@/components/Portfolio";
+import CritiquePinsOverlay from "@/components/CritiquePinsOverlay";
 import { RewardProvider, useReward } from "@/context/RewardContext";
 import { SeasonProvider, useSeason } from "@/context/SeasonContext";
 import { MediumProvider, useMedium, MEDIUM_API_VALUES } from "@/context/MediumContext";
+import { usePortfolio } from "@/hooks/usePortfolio";
 import {
   calculateTokens,
   AI_PENALTY,
   SKILL_LABELS,
   type TokenBreakdownLine,
   type SkillLevel,
+  type CritiquePin,
 } from "@/lib/scoring";
 
 interface AnalysisState {
   loading: boolean;
   feedback: string | null;
   error: string | null;
+  errorType: "generic" | "timeout" | "rate-limit" | null;
   aiDetected: boolean;
   skillLevel: SkillLevel | null;
   tokensAwarded: number;
   tokenBreakdown: TokenBreakdownLine[];
+  critiquePins: CritiquePin[];
+  savedToPortfolio: boolean;
 }
 
 interface MasterpieceState {
@@ -46,10 +53,13 @@ const INITIAL_STATE: AnalysisState = {
   loading: false,
   feedback: null,
   error: null,
+  errorType: null,
   aiDetected: false,
   skillLevel: null,
   tokensAwarded: 0,
   tokenBreakdown: [],
+  critiquePins: [],
+  savedToPortfolio: false,
 };
 
 const INITIAL_MASTERPIECE: MasterpieceState = {
@@ -66,6 +76,8 @@ function AppContent() {
   const { tokens, unlocks, addTokens, subtractTokens, activeBackground, purchasedBackgrounds } = useReward();
   const { season } = useSeason();
   const { medium } = useMedium();
+  const portfolio = usePortfolio();
+  const [view, setView] = useState<"studio" | "gallery">("studio");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisState>(INITIAL_STATE);
@@ -127,10 +139,13 @@ function AppContent() {
               loading: false,
               feedback: null,
               error: null,
+              errorType: null,
               aiDetected: true,
               skillLevel: null,
               tokensAwarded: -AI_PENALTY,
               tokenBreakdown: [],
+              critiquePins: [],
+              savedToPortfolio: false,
             });
             return;
           }
@@ -145,24 +160,58 @@ function AppContent() {
             mediumMatch: data.mediumMatch === true,
             isAnalog: data.isAnalog === true,
             experimentationLevel: data.experimentationLevel || "low",
+            critiquePins: Array.isArray(data.critiquePins) ? data.critiquePins : [],
           });
 
           addTokens(total, `Artwork analyzed — ${normalizedSkill} level`);
+
+          const pins: CritiquePin[] = Array.isArray(data.critiquePins) ? data.critiquePins : [];
 
           setAnalysis({
             loading: false,
             feedback: data.feedback,
             error: null,
+            errorType: null,
             aiDetected: false,
             skillLevel: normalizedSkill,
             tokensAwarded: total,
             tokenBreakdown: breakdown,
+            critiquePins: pins,
+            savedToPortfolio: false,
           });
+
+          // ---- Save to portfolio (cloud storage + database) ----
+          if (selectedFile) {
+            portfolio.addEntry({
+              file: selectedFile,
+              skillLevel: normalizedSkill,
+              tokensEarned: total,
+              feedback: data.feedback,
+              critiquePins: pins,
+              medium: medium,
+              mediumMatch: data.mediumMatch === true,
+              isAnalog: data.isAnalog === true,
+              experimentationLevel: data.experimentationLevel || "low",
+            }).then((saved) => {
+              if (saved) setAnalysis((prev) => ({ ...prev, savedToPortfolio: true }));
+            });
+          }
+
+          if (!data) {
+            throw new Error("No response received from the AI");
+          }
+
         } catch (err) {
+          const msg = err instanceof Error ? err.message : "Failed to analyze artwork";
+          const errorType: AnalysisState["errorType"] =
+            msg.includes("timed out") || msg.includes("timeout") ? "timeout"
+            : msg.includes("busy") || msg.includes("rate") || msg.includes("429") ? "rate-limit"
+            : "generic";
           setAnalysis({
             ...INITIAL_STATE,
             loading: false,
-            error: err instanceof Error ? err.message : "Failed to analyze artwork",
+            error: msg,
+            errorType,
           });
         }
       };
@@ -275,6 +324,37 @@ function AppContent() {
               </div>
             </div>
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
+              <div className="flex items-center bg-white/60 border border-sand/40 rounded-full p-1">
+                <button
+                  onClick={() => setView("studio")}
+                  className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-full px-3 py-1.5 transition-all ${
+                    view === "studio"
+                      ? "bg-gradient-to-r from-accent-amber to-accent-coral text-white shadow-sticker"
+                      : "text-muted-brown hover:text-deep-earth"
+                  }`}
+                >
+                  <ImagePlus size={13} />
+                  <span className="hidden sm:inline">Studio</span>
+                </button>
+                <button
+                  onClick={() => setView("gallery")}
+                  className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-full px-3 py-1.5 transition-all ${
+                    view === "gallery"
+                      ? "bg-gradient-to-r from-accent-amber to-accent-coral text-white shadow-sticker"
+                      : "text-muted-brown hover:text-deep-earth"
+                  }`}
+                >
+                  <GalleryHorizontalEnd size={13} />
+                  <span className="hidden sm:inline">Gallery</span>
+                  {portfolio.entries.length > 0 && (
+                    <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.5 ${
+                      view === "gallery" ? "bg-white/25" : "bg-accent-amber/20 text-accent-amber-deep"
+                    }`}>
+                      {portfolio.entries.length}
+                    </span>
+                  )}
+                </button>
+              </div>
               <PreferredMediumSelector variant={isWinter ? "dark" : "light"} />
               <SeasonalControl />
               <button
@@ -291,6 +371,46 @@ function AppContent() {
         </header>
 
         <main className="relative max-w-5xl mx-auto px-6 py-12 sm:py-16">
+          {view === "gallery" ? (
+            <section className="max-w-4xl mx-auto">
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="text-center mb-10"
+              >
+                <div className="inline-flex items-center gap-2 bg-gradient-to-r from-pastel-sage/50 to-pastel-sky/50 border border-accent-sage/30 rounded-full px-4 py-1.5 mb-4">
+                  <GalleryHorizontalEnd size={14} className="text-accent-sage" />
+                  <p className="text-accent-sage text-xs font-semibold uppercase tracking-[0.15em]">
+                    Master's Gallery
+                  </p>
+                </div>
+                <h2 className="font-display text-3xl sm:text-4xl font-bold text-deep-earth mb-3">
+                  Your Artistic Journey
+                </h2>
+                <p className="text-muted-brown max-w-xl mx-auto">
+                  Every artwork you share becomes a milestone. Trace your growth from your first strokes to your masterworks.
+                </p>
+              </motion.div>
+
+              <Portfolio
+                entries={portfolio.entries}
+                loading={portfolio.loading}
+                error={portfolio.error}
+                onDelete={portfolio.deleteEntry}
+              />
+
+              <div className="text-center mt-10">
+                <button
+                  onClick={() => setView("studio")}
+                  className="inline-flex items-center gap-2 bg-gradient-to-r from-accent-amber to-accent-coral text-white font-semibold px-6 py-3 rounded-full shadow-card-soft hover:shadow-glow-amber transition-all"
+                >
+                  <ImagePlus size={16} />
+                  Upload new artwork
+                </button>
+              </div>
+            </section>
+          ) : (
+            <>
           {/* Hero */}
           <section className="text-center mb-12 max-w-2xl mx-auto">
             <motion.div
@@ -325,12 +445,17 @@ function AppContent() {
 
           {/* Upload + Results */}
           <section className="max-w-2xl mx-auto">
-            <UploadZone
-              onImageSelected={handleImageSelected}
-              preview={preview}
-              onClear={handleClear}
-              disabled={analysis.loading}
-            />
+            <div className="relative">
+              <UploadZone
+                onImageSelected={handleImageSelected}
+                preview={preview}
+                onClear={handleClear}
+                disabled={analysis.loading}
+              />
+              {hasResult && analysis.critiquePins.length > 0 && preview && (
+                <CritiquePinsOverlay pins={analysis.critiquePins} disabled={analysis.loading} />
+              )}
+            </div>
 
             {selectedFile && !analysis.loading && !hasResult && !analysis.aiDetected && (
               <motion.div
@@ -378,12 +503,15 @@ function AppContent() {
                     <AlertCircle size={20} className="text-white" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-accent-rose font-semibold text-sm">Couldn't complete the analysis</p>
+                    <p className="text-accent-rose font-semibold text-sm">
+                      {analysis.errorType === "timeout" ? "The analysis timed out" : analysis.errorType === "rate-limit" ? "Service is busy" : "Couldn't complete the analysis"}
+                    </p>
                     <p className="text-deep-earth/70 text-sm mt-1">{analysis.error}</p>
                     <button
                       onClick={handleAnalyze}
-                      className="mt-3 text-sm text-accent-rose font-medium underline underline-offset-2 hover:text-deep-earth transition-colors"
+                      className="mt-3 inline-flex items-center gap-1.5 text-sm text-accent-rose font-medium bg-white/60 hover:bg-white rounded-full px-3 py-1.5 transition-all"
                     >
+                      <RotateCcw size={13} />
                       Try again
                     </button>
                   </div>
@@ -536,6 +664,8 @@ function AppContent() {
               )}
             </AnimatePresence>
           </section>
+            </>
+          )}
         </main>
 
         <footer className="relative border-t border-sand/50 mt-8">

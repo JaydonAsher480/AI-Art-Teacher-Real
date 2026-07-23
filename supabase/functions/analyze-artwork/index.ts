@@ -38,14 +38,59 @@ Analyze the artwork's foundational execution, structural understanding, composit
 
 3. **Tone:** Professional, encouraging, and precise. Always use the required tone phrasing for the identified skill level.`;
 
-const PREFERRED_MEDIUM_INSTRUCTION = (medium: string) => `
+const MEDIUM_RUBRICS: Record<string, string> = {
+  "watercolor": `## Watercolor Evaluation Rubric
+Evaluate using watercolor-specific terminology and criteria:
+- **Washes and transparency:** Assess layering, value control, and luminosity of transparent washes
+- **Bloom control and wet-on-wet technique:** Evaluate intentional vs accidental blooms, back-runs, and water management
+- **Edge control:** Hard edges (crisp), soft edges (wet-on-damp), and lost edges (wet-on-wet blending)
+- **Granulation and pigment behavior:** Discuss granulating vs staining pigments, sediment properties
+- **Composition and negative space:** Watercolor relies heavily on preserving the white of the paper — evaluate planning and restraint
+- **Color mixing:** Assess whether colors are clean (mixed on paper) vs muddy (over-mixed on palette)`,
+  "oil paint": `## Oil Paint Evaluation Rubric
+Evaluate using oil-specific terminology and criteria:
+- **Impasto and paint application:** Assess thickness, texture building, and dimensional paint handling
+- **Fat-over-lean principle:** Evaluate whether the artist follows proper layering (increasing oil content in upper layers)
+- **Edge control and blending:** Discuss lost-and-found edges, sfumato, scumbling, and glazing techniques
+- **Color temperature and value:** Assess warm/cool relationships, underpainting strategy, and value structure
+- **Brushwork and mark-making:** Evaluate deliberate vs accidental strokes, palette knife usage, and surface quality
+- **Drying time management:** Oil's slow drying allows reworking — assess wet-into-wet blending and alla prima technique`,
+  "gouache": `## Gouache Evaluation Rubric
+Evaluate using gouache-specific terminology and criteria:
+- **Opacity and matte finish:** Assess the characteristic flat, velvety matte surface and opaque coverage
+- **Layering and reactivation:** Gouache can be reactivated with water — evaluate layering strategy and risk of lifting
+- **Edge control:** Assess crisp graphic edges vs blended transitions, and feathering techniques
+- **Value control:** Gouache dries darker than it appears wet — assess the artist's compensation for value shift
+- **Color vibrancy:** Evaluate clean, bold color usage and the characteristic gouache vibrancy
+- **Surface handling:** Discuss brush technique for smooth flat areas vs textured application`,
+  "charcoal": `## Charcoal Evaluation Rubric
+Evaluate using charcoal-specific terminology and criteria:
+- **Value range and tonal control:** Assess the full grayscale range from deepest blacks to brightest highlights
+- **Mark-making and line quality:** Evaluate varied pressure, directional strokes, and expressive mark-making
+- **Blending and smoothing:** Discuss stumping, tortillon use, finger blending, and intentional vs accidental smudging
+- **Highlights and erasure:** Assess lifting with kneaded eraser, negative mark-making, and preserved highlights
+- **Edge control:** Discuss hard vs soft edges, lost edges, and atmospheric perspective through value
+- **Fixative and preservation:** Assess whether the work shows awareness of charcoal's fragility`,
+  "digital illustration": `## Digital Illustration Evaluation Rubric
+Evaluate using digital-specific terminology and criteria:
+- **Edge control and blending modes:** Assess use of layer blending modes, clipping masks, and edge refinement
+- **Layer management and non-destructive workflow:** Evaluate organizational structure, adjustment layers, and smart objects
+- **Brush economy and texture:** Discuss custom brushes, texture overlays, and avoiding the "too smooth" digital look
+- **Color and value workflow:** Assess HSV/HSL color picking, gradient maps, and color grading approaches
+- **Resolution and detail management:** Evaluate working at appropriate resolution, detail hierarchy, and zoom discipline
+- **Digital-specific techniques:** Discuss symmetry tools, transform/distort, liquefy, and whether digital tools are used intentionally`,
+};
 
-## Preferred Medium Match
+function buildMediumPrompt(medium: string): string {
+  const rubric = MEDIUM_RUBRICS[medium];
+  if (!rubric) return "";
+  return `${rubric}
 
-The user has selected "${medium}" as their preferred medium. If the uploaded artwork clearly uses this medium, you MUST:
+The user has selected "${medium}" as their preferred medium. If the uploaded artwork clearly uses this medium, you MUST apply the rubric above and:
 - Generate highly specific, affirming praise about their mastery of ${medium} technique
 - Reference concrete, visible elements that demonstrate skill in ${medium}
 - This is a celebration of their chosen craft — be warm and genuine`;
+}
 
 const OUTPUT_FORMAT = `
 
@@ -53,11 +98,19 @@ const OUTPUT_FORMAT = `
 
 First, output a STRICT JSON metadata block on a single line. This must be valid JSON with no extra whitespace or commentary. Use EXACTLY these string values for skillLevel — no other values are permitted:
 
-{"skillLevel": "beginner", "mediumMatch": false, "isAnalog": false, "experimentationLevel": "low"}
+{"skillLevel": "beginner", "mediumMatch": false, "isAnalog": false, "experimentationLevel": "low", "critiquePins": []}
 
 The JSON metadata line MUST be the very first line of your response, immediately followed by two newlines, then the markdown feedback.
 
 Valid skillLevel values: "beginner", "intermediate", "advanced", "professional", "master" — use only these five exact strings.
+
+The critiquePins array contains 2-4 spatial diagnostic pins marking specific areas of the artwork that need attention. Each pin is an object with:
+- "x": number 0-100 (percentage from left)
+- "y": number 0-100 (percentage from top)
+- "label": short title for this area (e.g., "Top-left quadrant", "Center focal point", "Foreground edge")
+- "advice": specific master-level advice for this area (1-2 sentences, referencing visible elements)
+
+Example: {"x": 25, "y": 30, "label": "Top-left quadrant", "advice": "The proportions feel compressed here — try measuring negative space to balance the composition."}
 
 Structure your markdown response EXACTLY as follows:
 
@@ -87,6 +140,7 @@ Important rules:
 - "mediumMatch": true ONLY if the artwork clearly uses the user's preferred medium
 - "isAnalog": true if you detect physical/traditional art (canvas texture, real brushstrokes, paper grain, pencil graphite, charcoal dust)
 - "experimentationLevel": "high" if the artwork demonstrates risk-taking, mixed media, or unusual technique blending
+- "critiquePins": array of 2-4 objects with {x, y, label, advice} marking specific spatial areas. x and y are 0-100 percentages. Place pins on meaningful areas — not randomly.
 - The JSON metadata must be the very first line, followed by two newlines, then the markdown
 - Ensure the JSON is valid and parseable — no trailing commas, no comments inside the JSON`;
 
@@ -120,11 +174,19 @@ async function callGemini(model: string, apiKey: string, body: Record<string, un
 
 const VALID_SKILL_LEVELS = ["beginner", "intermediate", "advanced", "professional", "master"];
 
+interface CritiquePin {
+  x: number;
+  y: number;
+  label: string;
+  advice: string;
+}
+
 interface ScoringMetadata {
   skillLevel: string;
   mediumMatch: boolean;
   isAnalog: boolean;
   experimentationLevel: "high" | "medium" | "low";
+  critiquePins: CritiquePin[];
 }
 
 function extractMetadata(feedback: string): { metadata: ScoringMetadata; cleanFeedback: string } {
@@ -133,14 +195,25 @@ function extractMetadata(feedback: string): { metadata: ScoringMetadata; cleanFe
     mediumMatch: false,
     isAnalog: false,
     experimentationLevel: "low",
+    critiquePins: [],
   };
-  const match = feedback.match(/^\{[^}]*\}\s*\n*/i);
+  const match = feedback.match(/^\{[\s\S]*?\}\s*\n*/i);
   if (match) {
     try {
       const parsed = JSON.parse(match[0].trim());
       const skillLevel = VALID_SKILL_LEVELS.includes(parsed.skillLevel)
         ? parsed.skillLevel
         : defaults.skillLevel;
+      const pins: CritiquePin[] = Array.isArray(parsed.critiquePins)
+        ? parsed.critiquePins
+            .filter((p: unknown): p is CritiquePin =>
+              typeof p === "object" && p !== null &&
+              typeof (p as CritiquePin).x === "number" &&
+              typeof (p as CritiquePin).y === "number" &&
+              typeof (p as CritiquePin).advice === "string"
+            )
+            .slice(0, 6)
+        : defaults.critiquePins;
       return {
         metadata: {
           skillLevel,
@@ -149,6 +222,7 @@ function extractMetadata(feedback: string): { metadata: ScoringMetadata; cleanFe
           experimentationLevel: ["high", "medium", "low"].includes(parsed.experimentationLevel)
             ? parsed.experimentationLevel
             : defaults.experimentationLevel,
+          critiquePins: pins,
         },
         cleanFeedback: feedback.slice(match[0].length).trim(),
       };
@@ -310,27 +384,45 @@ Deno.serve(async (req: Request) => {
     // Step 2: Main artwork analysis
     let systemPrompt = SYSTEM_PROMPT_BASE;
     if (preferredMedium && preferredMedium !== "none" && preferredMedium !== "") {
-      systemPrompt += PREFERRED_MEDIUM_INSTRUCTION(preferredMedium);
+      systemPrompt += buildMediumPrompt(preferredMedium);
     }
     systemPrompt += OUTPUT_FORMAT;
 
     let geminiResponse: Response | null = null;
     let lastError = "";
+    let lastStatus = 502;
     for (const model of MODEL_FALLBACKS) {
-      geminiResponse = await callGemini(model, geminiApiKey, {
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ inline_data: { mime_type: mimeType || "image/jpeg", data: imageBase64 } }, { text: "Please analyze this artwork and provide your master-level feedback. Start with the JSON metadata line." }] }],
-        generationConfig: { maxOutputTokens: 2048, temperature: 0.7 },
-      });
-      if (geminiResponse.ok) break;
-      lastError = await geminiResponse.text().catch(() => "");
-      geminiResponse = null;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 55000);
+      try {
+        geminiResponse = await callGemini(model, geminiApiKey, {
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ inline_data: { mime_type: mimeType || "image/jpeg", data: imageBase64 } }, { text: "Please analyze this artwork and provide your master-level feedback. Start with the JSON metadata line including critiquePins." }] }],
+          generationConfig: { maxOutputTokens: 2048, temperature: 0.7 },
+        });
+        clearTimeout(timeout);
+        if (geminiResponse.ok) break;
+        lastStatus = geminiResponse.status;
+        lastError = await geminiResponse.text().catch(() => "");
+        geminiResponse = null;
+      } catch (fetchErr) {
+        clearTimeout(timeout);
+        lastStatus = 504;
+        lastError = fetchErr instanceof Error ? fetchErr.message : "Request timed out";
+        geminiResponse = null;
+      }
     }
 
     if (!geminiResponse || !geminiResponse.ok) {
       let message = "Gemini API error";
       try { const parsed = JSON.parse(lastError); message = parsed?.error?.message || message; } catch { if (lastError) message = lastError; }
-      return new Response(JSON.stringify({ error: message }), { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const status = lastStatus === 429 ? 429 : lastStatus === 504 ? 504 : 502;
+      const userMessage = status === 429
+        ? "The analysis service is currently busy. Please wait a moment and try again."
+        : status === 504
+        ? "The analysis timed out — the AI is taking longer than expected. Please try again."
+        : message;
+      return new Response(JSON.stringify({ error: userMessage, status }), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const data = await geminiResponse.json();
@@ -346,6 +438,7 @@ Deno.serve(async (req: Request) => {
       mediumMatch: metadata.mediumMatch,
       isAnalog: metadata.isAnalog,
       experimentationLevel: metadata.experimentationLevel,
+      critiquePins: metadata.critiquePins,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (err) {
     return new Response(JSON.stringify({ error: err instanceof Error ? err.message : "Unknown error" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
