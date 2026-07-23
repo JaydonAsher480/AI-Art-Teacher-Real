@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Palette, Sparkles, AlertCircle, RotateCcw, Coins, ShieldAlert, Award } from "lucide-react";
+import { Palette, Sparkles, AlertCircle, RotateCcw, Coins, ShieldAlert, Award, Store, FlaskConical, Hand } from "lucide-react";
 import UploadZone from "@/components/UploadZone";
 import LoadingAnalysis from "@/components/LoadingAnalysis";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
@@ -8,10 +8,15 @@ import FollowupChat from "@/components/FollowupChat";
 import TokenHud from "@/components/TokenHud";
 import UnlockToast from "@/components/UnlockToast";
 import Sticker, { STICKER_LAYOUTS } from "@/components/Stickers";
-import { RewardProvider, useReward } from "@/context/RewardContext";
-import { SeasonProvider, useSeason } from "@/context/SeasonContext";
 import SeasonalBackground from "@/components/SeasonalBackground";
 import SeasonalControl from "@/components/SeasonalControl";
+import PremiumBackground from "@/components/PremiumBackground";
+import TokenShop from "@/components/TokenShop";
+import PreferredMediumSelector from "@/components/PreferredMediumSelector";
+import MasterpieceModal from "@/components/MasterpieceModal";
+import { RewardProvider, useReward } from "@/context/RewardContext";
+import { SeasonProvider, useSeason } from "@/context/SeasonContext";
+import { MediumProvider, useMedium, MEDIUM_API_VALUES } from "@/context/MediumContext";
 
 interface AnalysisState {
   loading: boolean;
@@ -20,6 +25,14 @@ interface AnalysisState {
   aiDetected: boolean;
   skillLevel: string | null;
   tokensAwarded: number;
+  bonusDetails: string[];
+}
+
+interface MasterpieceState {
+  open: boolean;
+  loading: boolean;
+  imageData: string | null;
+  error: string | null;
 }
 
 const INITIAL_STATE: AnalysisState = {
@@ -29,6 +42,14 @@ const INITIAL_STATE: AnalysisState = {
   aiDetected: false,
   skillLevel: null,
   tokensAwarded: 0,
+  bonusDetails: [],
+};
+
+const INITIAL_MASTERPIECE: MasterpieceState = {
+  open: false,
+  loading: false,
+  imageData: null,
+  error: null,
 };
 
 const API_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -41,12 +62,21 @@ const SKILL_TOKEN_MAP: Record<string, number> = {
   master: 25,
 };
 
+const AI_PENALTY = 15;
+const ANALOG_BONUS = 50;
+const EXPERIMENTATION_BONUS = 30;
+const MEDIUM_MULTIPLIER = 1.5;
+
 function AppContent() {
-  const { tokens, unlocks, addTokens } = useReward();
+  const { tokens, unlocks, addTokens, subtractTokens, activeBackground, purchasedBackgrounds } = useReward();
   const { season } = useSeason();
+  const { medium } = useMedium();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisState>(INITIAL_STATE);
+  const [shopOpen, setShopOpen] = useState(false);
+  const [masterpiece, setMasterpiece] = useState<MasterpieceState>(INITIAL_MASTERPIECE);
+  const [lastImageBase64, setLastImageBase64] = useState<string | null>(null);
 
   const handleImageSelected = useCallback((file: File) => {
     setSelectedFile(file);
@@ -70,6 +100,7 @@ function AppContent() {
       const reader = new FileReader();
       reader.onload = async () => {
         const base64 = (reader.result as string).split(",")[1];
+        setLastImageBase64(base64);
         try {
           const apiUrl = `${API_URL}/functions/v1/analyze-artwork`;
           const response = await fetch(apiUrl, {
@@ -81,6 +112,7 @@ function AppContent() {
             body: JSON.stringify({
               imageBase64: base64,
               mimeType: selectedFile.type,
+              preferredMedium: MEDIUM_API_VALUES[medium],
             }),
           });
 
@@ -95,13 +127,15 @@ function AppContent() {
           }
 
           if (data.aiDetected) {
+            subtractTokens(AI_PENALTY, "AI-generated art detected penalty");
             setAnalysis({
               loading: false,
               feedback: null,
               error: null,
               aiDetected: true,
               skillLevel: null,
-              tokensAwarded: 0,
+              tokensAwarded: -AI_PENALTY,
+              bonusDetails: [],
             });
             return;
           }
@@ -110,9 +144,30 @@ function AppContent() {
             throw new Error("No feedback received from the AI");
           }
 
+          // ---- Advanced scoring calculation ----
           const skillLevel = (data.skillLevel || "intermediate").toLowerCase();
-          const tokenAmount = SKILL_TOKEN_MAP[skillLevel] ?? 10;
-          addTokens(tokenAmount, `Artwork analyzed — ${skillLevel} level`);
+          let baseTokens = SKILL_TOKEN_MAP[skillLevel] ?? 10;
+          const bonusDetails: string[] = [];
+
+          // Preferred medium 1.5x multiplier
+          if (data.mediumMatch === true) {
+            baseTokens = Math.round(baseTokens * MEDIUM_MULTIPLIER);
+            bonusDetails.push(`Preferred medium match — 1.5x multiplier applied`);
+          }
+
+          // Analog art bonus (+50)
+          if (data.isAnalog === true) {
+            baseTokens += ANALOG_BONUS;
+            bonusDetails.push(`Traditional analog art detected — +${ANALOG_BONUS} bonus`);
+          }
+
+          // Experimentation bonus (+30)
+          if (data.experimentationLevel === "high") {
+            baseTokens += EXPERIMENTATION_BONUS;
+            bonusDetails.push(`High experimentation — +${EXPERIMENTATION_BONUS} Innovator Bonus`);
+          }
+
+          addTokens(baseTokens, `Artwork analyzed — ${skillLevel} level`);
 
           setAnalysis({
             loading: false,
@@ -120,7 +175,8 @@ function AppContent() {
             error: null,
             aiDetected: false,
             skillLevel,
-            tokensAwarded: tokenAmount,
+            tokensAwarded: baseTokens,
+            bonusDetails,
           });
         } catch (err) {
           setAnalysis({
@@ -145,19 +201,81 @@ function AppContent() {
         error: err instanceof Error ? err.message : "An unexpected error occurred",
       });
     }
-  }, [selectedFile, addTokens]);
+  }, [selectedFile, addTokens, subtractTokens, medium]);
 
   const handleReset = useCallback(() => {
     handleClear();
   }, [handleClear]);
 
+  const handleGenerateMasterpiece = useCallback(async () => {
+    setMasterpiece({ open: true, loading: true, imageData: null, error: null });
+
+    try {
+      // Step 1: Analyze the last uploaded image's style
+      let styleDescription = "a beautiful artistic masterpiece";
+      if (lastImageBase64) {
+        const styleRes = await fetch(`${API_URL}/functions/v1/analyze-artwork`, {
+          method: "POST",
+          headers: { "apikey": API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "analyze-style", imageBase64: lastImageBase64 }),
+        });
+        const styleData = await styleRes.json().catch(() => null);
+        if (styleData?.styleDescription) {
+          styleDescription = styleData.styleDescription;
+        }
+      }
+
+      // Step 2: Generate the masterpiece
+      const genRes = await fetch(`${API_URL}/functions/v1/analyze-artwork`, {
+        method: "POST",
+        headers: { "apikey": API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "generate-masterpiece", styleDescription }),
+      });
+      const genData = await genRes.json().catch(() => null);
+
+      if (!genRes.ok) {
+        throw new Error(genData?.error || "Failed to generate masterpiece");
+      }
+
+      if (genData.imageBase64) {
+        setMasterpiece({
+          open: true,
+          loading: false,
+          imageData: `data:image/png;base64,${genData.imageBase64}`,
+          error: null,
+        });
+      } else if (genData.imageUrl) {
+        setMasterpiece({
+          open: true,
+          loading: false,
+          imageData: genData.imageUrl,
+          error: null,
+        });
+      } else {
+        throw new Error("No image returned");
+      }
+    } catch (err) {
+      setMasterpiece({
+        open: true,
+        loading: false,
+        imageData: null,
+        error: err instanceof Error ? err.message : "Failed to generate masterpiece",
+      });
+    }
+  }, [lastImageBase64]);
+
   const hasResult = analysis.feedback !== null;
   const activeStickers = STICKER_LAYOUTS.filter((s) => unlocks.stickerPacks[s.pack]);
   const isWinter = season === "WINTER";
+  const showPremiumBg = activeBackground !== null && purchasedBackgrounds.includes(activeBackground);
 
   return (
     <div className={`min-h-screen relative text-deep-earth transition-all duration-700 ${isWinter ? "text-cream" : ""}`}>
-      <SeasonalBackground />
+      {showPremiumBg && activeBackground ? (
+        <PremiumBackground background={activeBackground} />
+      ) : (
+        <SeasonalBackground />
+      )}
 
       <div className="relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-accent-amber/10 to-accent-coral/10 rounded-full blur-3xl pointer-events-none" />
@@ -168,7 +286,7 @@ function AppContent() {
         <header className="relative border-b border-sand/50 backdrop-blur-md bg-cream/70 sticky top-0 z-30">
           <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className={`w-11 h-11 rounded-2xl bg-gradient-to-br from-accent-amber via-accent-coral to-accent-rose flex items-center justify-center shadow-glow-amber`}>
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-accent-amber via-accent-coral to-accent-rose flex items-center justify-center shadow-glow-amber">
                 <Palette size={22} className="text-white" />
               </div>
               <div>
@@ -176,8 +294,17 @@ function AppContent() {
                 <p className={`text-[11px] -mt-0.5 ${isWinter ? "text-cream/60" : "text-muted-brown"}`}>Master Art Teacher</p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
+              <PreferredMediumSelector variant={isWinter ? "dark" : "light"} />
               <SeasonalControl />
+              <button
+                onClick={() => setShopOpen(true)}
+                className="inline-flex items-center gap-1.5 bg-gradient-to-r from-accent-amber to-accent-coral text-white text-xs font-semibold rounded-full px-3.5 py-2 shadow-card-soft hover:shadow-glow-amber transition-all"
+                aria-label="Open token shop"
+              >
+                <Store size={14} />
+                <span className="hidden sm:inline">Shop</span>
+              </button>
               <TokenHud />
             </div>
           </div>
@@ -229,7 +356,7 @@ function AppContent() {
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mt-5 flex justify-center"
+                className="mt-5 flex flex-col items-center gap-3"
               >
                 <button
                   onClick={handleAnalyze}
@@ -238,6 +365,11 @@ function AppContent() {
                   <Sparkles size={18} className="text-white group-hover:rotate-12 transition-transform" />
                   Receive Feedback
                 </button>
+                {medium !== "none" && (
+                  <p className="text-xs text-muted-brown">
+                    Evaluating for <span className="font-semibold text-accent-sage">{medium.replace(/-/g, " ")}</span> mastery — eligible for 1.5x token bonus
+                  </p>
+                )}
               </motion.div>
             )}
 
@@ -291,10 +423,16 @@ function AppContent() {
                   </div>
                   <p className="text-deep-earth font-semibold text-base">AI-Generated Art Detected</p>
                   <p className="text-muted-brown text-sm max-w-md leading-relaxed">
-                    Our master teacher has examined this image and found indicators of AI generation —
-                    such as illogical blending, non-sensical details, or signature blurring.
+                    Our master teacher has examined this image and found indicators of AI generation.
                     Atelier celebrates the human creative journey, so we reserve feedback and token
-                    rewards for original, human-made artwork. Please share your own art!
+                    rewards for original, human-made artwork.
+                  </p>
+                  <div className="flex items-center gap-2 bg-accent-rose/15 border border-accent-rose/30 rounded-full px-4 py-2">
+                    <Coins size={14} className="text-accent-rose" />
+                    <span className="text-xs font-bold text-accent-rose">{AI_PENALTY} tokens deducted</span>
+                  </div>
+                  <p className="text-xs text-muted-brown italic max-w-sm">
+                    We encourage authentic creation. Please share your own hand-made art — that is where true growth happens.
                   </p>
                   <button
                     onClick={handleReset}
@@ -340,22 +478,53 @@ function AppContent() {
                     </div>
 
                     {analysis.skillLevel && (
-                      <div className="px-6 sm:px-8 py-4 border-t border-accent-amber/20 bg-gradient-to-r from-pastel-sage/20 to-pastel-amber/20 flex items-center justify-between relative z-10">
-                        <div className="flex items-center gap-2">
-                          <Award size={16} className="text-accent-sage" />
-                          <span className="text-sm text-deep-earth">
-                            Skill level: <span className="font-semibold capitalize gradient-text-sage">{analysis.skillLevel}</span>
-                          </span>
+                      <div className="px-6 sm:px-8 py-4 border-t border-accent-amber/20 bg-gradient-to-r from-pastel-sage/20 to-pastel-amber/20 flex flex-col gap-3 relative z-10">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <div className="flex items-center gap-2">
+                            <Award size={16} className="text-accent-sage" />
+                            <span className="text-sm text-deep-earth">
+                              Skill level: <span className="font-semibold capitalize gradient-text-sage">{analysis.skillLevel}</span>
+                            </span>
+                          </div>
+                          <motion.div
+                            initial={{ scale: 0, rotate: -10 }}
+                            animate={{ scale: 1, rotate: 0 }}
+                            transition={{ type: "spring", stiffness: 300, damping: 15, delay: 0.3 }}
+                            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 shadow-glow-amber ${
+                              analysis.tokensAwarded < 0
+                                ? "bg-gradient-to-r from-accent-rose to-accent-rose-light"
+                                : "bg-gradient-to-r from-accent-amber to-accent-coral"
+                            }`}
+                          >
+                            <Coins size={14} className="text-white" />
+                            <span className="text-xs font-bold text-white">
+                              {analysis.tokensAwarded > 0 ? "+" : ""}{analysis.tokensAwarded} tokens
+                            </span>
+                          </motion.div>
                         </div>
-                        <motion.div
-                          initial={{ scale: 0, rotate: -10 }}
-                          animate={{ scale: 1, rotate: 0 }}
-                          transition={{ type: "spring", stiffness: 300, damping: 15, delay: 0.3 }}
-                          className="flex items-center gap-1.5 bg-gradient-to-r from-accent-amber to-accent-coral border border-accent-amber-deep/20 rounded-full px-3 py-1.5 shadow-glow-amber"
-                        >
-                          <Coins size={14} className="text-white" />
-                          <span className="text-xs font-bold text-white">+{analysis.tokensAwarded} tokens earned</span>
-                        </motion.div>
+
+                        {analysis.bonusDetails.length > 0 && (
+                          <div className="flex flex-wrap gap-2">
+                            {analysis.bonusDetails.map((detail, i) => {
+                              const isAnalog = detail.includes("analog");
+                              const isExp = detail.includes("experimentation");
+                              const Icon = isAnalog ? Hand : isExp ? FlaskConical : Sparkles;
+                              const color = isAnalog ? "text-accent-sage" : isExp ? "text-accent-lavender" : "text-accent-amber-deep";
+                              return (
+                                <motion.span
+                                  key={i}
+                                  initial={{ opacity: 0, scale: 0.9 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  transition={{ delay: 0.4 + i * 0.1 }}
+                                  className={`inline-flex items-center gap-1.5 bg-white/70 rounded-full px-3 py-1 text-xs font-medium ${color}`}
+                                >
+                                  <Icon size={12} />
+                                  {detail}
+                                </motion.span>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -386,6 +555,23 @@ function AppContent() {
         </footer>
       </div>
 
+      <AnimatePresence>
+        <TokenShop
+          key="shop"
+          open={shopOpen}
+          onClose={() => setShopOpen(false)}
+          onGenerateMasterpiece={handleGenerateMasterpiece}
+        />
+      </AnimatePresence>
+
+      <MasterpieceModal
+        open={masterpiece.open}
+        onClose={() => setMasterpiece(INITIAL_MASTERPIECE)}
+        imageData={masterpiece.imageData}
+        loading={masterpiece.loading}
+        error={masterpiece.error}
+      />
+
       <UnlockToast />
     </div>
   );
@@ -394,9 +580,11 @@ function AppContent() {
 export default function App() {
   return (
     <SeasonProvider>
-      <RewardProvider>
-        <AppContent />
-      </RewardProvider>
+      <MediumProvider>
+        <RewardProvider>
+          <AppContent />
+        </RewardProvider>
+      </MediumProvider>
     </SeasonProvider>
   );
 }

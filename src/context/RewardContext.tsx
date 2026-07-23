@@ -2,6 +2,8 @@ import { createContext, useContext, useState, useEffect, useCallback, type React
 
 export type StickerPack = "starter" | "nature" | "cosmic";
 export type ThemeName = "blossom" | "ocean";
+export type ShopBackground = "greek-mythology" | "chinese-art";
+export type ShopItem = "generate-masterpiece";
 
 export interface UnlockState {
   stickerPacks: Record<StickerPack, boolean>;
@@ -14,6 +16,9 @@ export interface RewardState {
   totalEarned: number;
   unlocks: UnlockState;
   lastEarnedAmount: number;
+  purchasedBackgrounds: ShopBackground[];
+  purchasedItems: ShopItem[];
+  activeBackground: ShopBackground | null;
 }
 
 interface RewardContextValue {
@@ -22,12 +27,20 @@ interface RewardContextValue {
   unlocks: UnlockState;
   lastEarnedAmount: number;
   newlyUnlocked: string | null;
+  purchasedBackgrounds: ShopBackground[];
+  purchasedItems: ShopItem[];
+  activeBackground: ShopBackground | null;
   addTokens: (amount: number, reason: string) => void;
+  subtractTokens: (amount: number, reason: string) => void;
+  spendTokens: (amount: number, reason: string) => boolean;
   resetTokens: () => void;
   clearNewlyUnlocked: () => void;
+  purchaseBackground: (bg: ShopBackground, cost: number) => boolean;
+  purchaseItem: (item: ShopItem, cost: number) => boolean;
+  setActiveBackground: (bg: ShopBackground | null) => void;
 }
 
-const STORAGE_KEY = "atelier_reward_state_v1";
+const STORAGE_KEY = "atelier_reward_state_v2";
 
 const DEFAULT_UNLOCKS: UnlockState = {
   stickerPacks: { starter: true, nature: false, cosmic: false },
@@ -40,6 +53,9 @@ const DEFAULT_STATE: RewardState = {
   totalEarned: 0,
   unlocks: DEFAULT_UNLOCKS,
   lastEarnedAmount: 0,
+  purchasedBackgrounds: [],
+  purchasedItems: [],
+  activeBackground: null,
 };
 
 export const UNLOCK_THRESHOLDS: { tokens: number; label: string; type: "stickerPack" | "background" | "theme"; value: string }[] = [
@@ -99,6 +115,9 @@ export function RewardProvider({ children }: { children: ReactNode }) {
           totalEarned: parsed.totalEarned ?? 0,
           unlocks: computeUnlocks(parsed.totalEarned ?? 0),
           lastEarnedAmount: 0,
+          purchasedBackgrounds: parsed.purchasedBackgrounds ?? [],
+          purchasedItems: parsed.purchasedItems ?? [],
+          activeBackground: parsed.activeBackground ?? null,
         };
       }
     } catch {
@@ -114,26 +133,80 @@ export function RewardProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         tokens: state.tokens,
         totalEarned: state.totalEarned,
+        purchasedBackgrounds: state.purchasedBackgrounds,
+        purchasedItems: state.purchasedItems,
+        activeBackground: state.activeBackground,
       }));
     } catch {
       // ignore
     }
-  }, [state.tokens, state.totalEarned]);
+  }, [state.tokens, state.totalEarned, state.purchasedBackgrounds, state.purchasedItems, state.activeBackground]);
 
   const addTokens = useCallback((amount: number, _reason: string) => {
+    if (amount <= 0) return;
     setState((prev) => {
       const newTotalEarned = prev.totalEarned + amount;
       const newTokens = prev.tokens + amount;
       const newUnlocks = computeUnlocks(newTotalEarned);
       const unlocked = findNewlyUnlocked(prev.unlocks, newUnlocks);
       if (unlocked) setNewlyUnlocked(unlocked);
+      return { ...prev, tokens: newTokens, totalEarned: newTotalEarned, unlocks: newUnlocks, lastEarnedAmount: amount };
+    });
+  }, []);
+
+  // subtractTokens CAN go negative — used only for AI penalty
+  const subtractTokens = useCallback((amount: number, _reason: string) => {
+    if (amount <= 0) return;
+    setState((prev) => ({
+      ...prev,
+      tokens: prev.tokens - amount,
+      lastEarnedAmount: -amount,
+    }));
+  }, []);
+
+  // spendTokens floors at 0 — returns false if insufficient balance
+  const spendTokens = useCallback((amount: number, _reason: string): boolean => {
+    let success = false;
+    setState((prev) => {
+      if (prev.tokens < amount) return prev;
+      success = true;
+      return { ...prev, tokens: prev.tokens - amount, lastEarnedAmount: -amount };
+    });
+    return success;
+  }, []);
+
+  const purchaseBackground = useCallback((bg: ShopBackground, cost: number): boolean => {
+    let success = false;
+    setState((prev) => {
+      if (prev.purchasedBackgrounds.includes(bg)) { success = true; return prev; }
+      if (prev.tokens < cost) return prev;
+      success = true;
       return {
-        tokens: newTokens,
-        totalEarned: newTotalEarned,
-        unlocks: newUnlocks,
-        lastEarnedAmount: amount,
+        ...prev,
+        tokens: prev.tokens - cost,
+        purchasedBackgrounds: [...prev.purchasedBackgrounds, bg],
+        activeBackground: bg,
       };
     });
+    return success;
+  }, []);
+
+  const purchaseItem = useCallback((item: ShopItem, cost: number): boolean => {
+    let success = false;
+    setState((prev) => {
+      if (prev.tokens < cost) return prev;
+      success = true;
+      return {
+        ...prev,
+        tokens: prev.tokens - cost,
+        purchasedItems: [...prev.purchasedItems, item],
+      };
+    });
+    return success;
+  }, []);
+
+  const setActiveBackground = useCallback((bg: ShopBackground | null) => {
+    setState((prev) => ({ ...prev, activeBackground: bg }));
   }, []);
 
   const resetTokens = useCallback(() => {
@@ -150,9 +223,17 @@ export function RewardProvider({ children }: { children: ReactNode }) {
       unlocks: state.unlocks,
       lastEarnedAmount: state.lastEarnedAmount,
       newlyUnlocked,
+      purchasedBackgrounds: state.purchasedBackgrounds,
+      purchasedItems: state.purchasedItems,
+      activeBackground: state.activeBackground,
       addTokens,
+      subtractTokens,
+      spendTokens,
       resetTokens,
       clearNewlyUnlocked,
+      purchaseBackground,
+      purchaseItem,
+      setActiveBackground,
     }}>
       {children}
     </RewardContext.Provider>
