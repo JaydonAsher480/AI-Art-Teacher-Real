@@ -96,23 +96,32 @@ const OUTPUT_FORMAT = `
 
 ## Required Output Format
 
-First, output a STRICT JSON metadata block on a single line. This must be valid JSON with no extra whitespace or commentary. Use EXACTLY these string values for skillLevel — no other values are permitted:
+You MUST respond with a SINGLE valid JSON object — no preamble, no markdown fences, no text outside the JSON. The JSON object must contain EXACTLY these keys:
 
-{"skillLevel": "beginner", "mediumMatch": false, "isAnalog": false, "experimentationLevel": "low", "critiquePins": []}
+{
+  "skillLevel": "advanced",
+  "mediumMatch": true,
+  "isAnalog": true,
+  "experimentationLevel": "high",
+  "critiqueText": "## Greeting\n\n[Warm, personal greeting...]\n\n## Strengths\n\n[...]\n\n## Opportunities for Growth\n\n[...]\n\n## Master Teacher's Final Note\n\n[...]",
+  "critiquePins": [
+    {"x": 25, "y": 30, "label": "Top-left quadrant", "advice": "The proportions feel compressed here..."}
+  ]
+}
 
-The JSON metadata line MUST be the very first line of your response, immediately followed by two newlines, then the markdown feedback.
+### Field Rules:
+- "skillLevel": use ONLY one of: "beginner", "intermediate", "advanced", "professional", "master". No other values.
+- "mediumMatch": boolean — true ONLY if the artwork clearly uses the user's preferred medium
+- "isAnalog": boolean — true if you detect physical/traditional art (canvas texture, real brushstrokes, paper grain, pencil graphite, charcoal dust)
+- "experimentationLevel": "high" | "medium" | "low" — "high" if the artwork demonstrates risk-taking, mixed media, or unusual technique blending
+- "critiqueText": a string containing your FULL markdown critique. This is the only text the student will read. It MUST be formatted as markdown with the sections below. Use \n for line breaks within the string.
+- "critiquePins": array of 2-4 objects, each with:
+  - "x": number 0-100 (percentage from left)
+  - "y": number 0-100 (percentage from top)
+  - "label": short title for this area (e.g., "Top-left quadrant", "Center focal point", "Foreground edge")
+  - "advice": specific master-level advice for this area (1-2 sentences, referencing visible elements)
 
-Valid skillLevel values: "beginner", "intermediate", "advanced", "professional", "master" — use only these five exact strings.
-
-The critiquePins array contains 2-4 spatial diagnostic pins marking specific areas of the artwork that need attention. Each pin is an object with:
-- "x": number 0-100 (percentage from left)
-- "y": number 0-100 (percentage from top)
-- "label": short title for this area (e.g., "Top-left quadrant", "Center focal point", "Foreground edge")
-- "advice": specific master-level advice for this area (1-2 sentences, referencing visible elements)
-
-Example: {"x": 25, "y": 30, "label": "Top-left quadrant", "advice": "The proportions feel compressed here — try measuring negative space to balance the composition."}
-
-Structure your markdown response EXACTLY as follows:
+### critiqueText Markdown Structure:
 
 ## Greeting
 
@@ -131,18 +140,12 @@ Structure your markdown response EXACTLY as follows:
 
 [A brief, inspiring closing that acknowledges the artist's unique voice and encourages their next steps]
 
----
-
-Important rules:
-- ALWAYS identify the medium and mention it
+### Critical Rules:
+- Output ONLY the JSON object. No text before or after it. No markdown code fences.
+- The critiqueText value must be a properly escaped JSON string (use \n for newlines, \" for quotes).
+- ALWAYS identify the medium and mention it in the critiqueText
 - Be SPECIFIC about what you see — reference actual colors, shapes, and elements
-- "skillLevel": use ONLY one of the five exact values: "beginner", "intermediate", "advanced", "professional", "master"
-- "mediumMatch": true ONLY if the artwork clearly uses the user's preferred medium
-- "isAnalog": true if you detect physical/traditional art (canvas texture, real brushstrokes, paper grain, pencil graphite, charcoal dust)
-- "experimentationLevel": "high" if the artwork demonstrates risk-taking, mixed media, or unusual technique blending
-- "critiquePins": array of 2-4 objects with {x, y, label, advice} marking specific spatial areas. x and y are 0-100 percentages. Place pins on meaningful areas — not randomly.
-- The JSON metadata must be the very first line, followed by two newlines, then the markdown
-- Ensure the JSON is valid and parseable — no trailing commas, no comments inside the JSON`;
+- Ensure the JSON is valid and parseable`;
 
 const AI_DETECTION_PROMPT = `You are an expert art authenticator specializing in distinguishing human-made artwork from AI-generated images.
 
@@ -189,48 +192,48 @@ interface ScoringMetadata {
   critiquePins: CritiquePin[];
 }
 
-function extractMetadata(feedback: string): { metadata: ScoringMetadata; cleanFeedback: string } {
-  const defaults: ScoringMetadata = {
-    skillLevel: "intermediate",
-    mediumMatch: false,
-    isAnalog: false,
-    experimentationLevel: "low",
-    critiquePins: [],
-  };
-  const match = feedback.match(/^\{[\s\S]*?\}\s*\n*/i);
-  if (match) {
-    try {
-      const parsed = JSON.parse(match[0].trim());
-      const skillLevel = VALID_SKILL_LEVELS.includes(parsed.skillLevel)
-        ? parsed.skillLevel
-        : defaults.skillLevel;
-      const pins: CritiquePin[] = Array.isArray(parsed.critiquePins)
-        ? parsed.critiquePins
-            .filter((p: unknown): p is CritiquePin =>
-              typeof p === "object" && p !== null &&
-              typeof (p as CritiquePin).x === "number" &&
-              typeof (p as CritiquePin).y === "number" &&
-              typeof (p as CritiquePin).advice === "string"
-            )
-            .slice(0, 6)
-        : defaults.critiquePins;
-      return {
-        metadata: {
-          skillLevel,
-          mediumMatch: parsed.mediumMatch === true,
-          isAnalog: parsed.isAnalog === true,
-          experimentationLevel: ["high", "medium", "low"].includes(parsed.experimentationLevel)
-            ? parsed.experimentationLevel
-            : defaults.experimentationLevel,
-          critiquePins: pins,
-        },
-        cleanFeedback: feedback.slice(match[0].length).trim(),
-      };
-    } catch {
-      // ignore
-    }
+function parseAnalysisResponse(raw: string): ScoringMetadata & { critiqueText: string } | null {
+  const trimmed = raw.trim();
+  // Strip markdown code fences if present
+  const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)```$/i);
+  const jsonStr = fenceMatch ? fenceMatch[1].trim() : trimmed;
+
+  try {
+    const parsed = JSON.parse(jsonStr);
+    if (typeof parsed !== "object" || parsed === null) return null;
+
+    const skillLevel = VALID_SKILL_LEVELS.includes(parsed.skillLevel)
+      ? parsed.skillLevel
+      : "beginner";
+    const critiqueText = typeof parsed.critiqueText === "string" && parsed.critiqueText.trim()
+      ? parsed.critiqueText.trim()
+      : null;
+    if (!critiqueText) return null;
+
+    const pins: CritiquePin[] = Array.isArray(parsed.critiquePins)
+      ? parsed.critiquePins
+          .filter((p: unknown): p is CritiquePin =>
+            typeof p === "object" && p !== null &&
+            typeof (p as CritiquePin).x === "number" &&
+            typeof (p as CritiquePin).y === "number" &&
+            typeof (p as CritiquePin).advice === "string"
+          )
+          .slice(0, 6)
+      : [];
+
+    return {
+      skillLevel,
+      mediumMatch: parsed.mediumMatch === true,
+      isAnalog: parsed.isAnalog === true,
+      experimentationLevel: ["high", "medium", "low"].includes(parsed.experimentationLevel)
+        ? parsed.experimentationLevel
+        : "low",
+      critiquePins: pins,
+      critiqueText,
+    };
+  } catch {
+    return null;
   }
-  return { metadata: defaults, cleanFeedback: feedback };
 }
 
 Deno.serve(async (req: Request) => {
@@ -397,8 +400,8 @@ Deno.serve(async (req: Request) => {
       try {
         geminiResponse = await callGemini(model, geminiApiKey, {
           system_instruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ inline_data: { mime_type: mimeType || "image/jpeg", data: imageBase64 } }, { text: "Please analyze this artwork and provide your master-level feedback. Start with the JSON metadata line including critiquePins." }] }],
-          generationConfig: { maxOutputTokens: 2048, temperature: 0.7 },
+          contents: [{ role: "user", parts: [{ inline_data: { mime_type: mimeType || "image/jpeg", data: imageBase64 } }, { text: "Please analyze this artwork and provide your master-level feedback. Respond with ONLY a valid JSON object." }] }],
+          generationConfig: { maxOutputTokens: 2048, temperature: 0.7, responseMimeType: "application/json" },
         });
         clearTimeout(timeout);
         if (geminiResponse.ok) break;
@@ -429,16 +432,21 @@ Deno.serve(async (req: Request) => {
     const rawFeedback = data.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!rawFeedback) return new Response(JSON.stringify({ error: "No feedback received from Gemini" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-    const { metadata, cleanFeedback } = extractMetadata(rawFeedback);
+    const parsed = parseAnalysisResponse(rawFeedback);
+    if (!parsed) {
+      return new Response(JSON.stringify({
+        error: "The AI response could not be parsed. Please try uploading your artwork again.",
+      }), { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     return new Response(JSON.stringify({
       aiDetected: false,
-      feedback: cleanFeedback,
-      skillLevel: metadata.skillLevel,
-      mediumMatch: metadata.mediumMatch,
-      isAnalog: metadata.isAnalog,
-      experimentationLevel: metadata.experimentationLevel,
-      critiquePins: metadata.critiquePins,
+      feedback: parsed.critiqueText,
+      skillLevel: parsed.skillLevel,
+      mediumMatch: parsed.mediumMatch,
+      isAnalog: parsed.isAnalog,
+      experimentationLevel: parsed.experimentationLevel,
+      critiquePins: parsed.critiquePins,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (err) {
     return new Response(JSON.stringify({ error: err instanceof Error ? err.message : "Unknown error" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });

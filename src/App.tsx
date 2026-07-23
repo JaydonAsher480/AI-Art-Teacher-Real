@@ -150,26 +150,29 @@ function AppContent() {
             return;
           }
 
-          if (!data.feedback) {
-            throw new Error("No feedback received from the AI");
+          // ---- Parse the strict JSON response from the edge function ----
+          const feedbackText = typeof data.feedback === "string" ? data.feedback.trim() : "";
+          if (!feedbackText) {
+            throw new Error("The AI did not return readable feedback. Please try again.");
           }
+
+          const rawSkill = typeof data.skillLevel === "string" ? data.skillLevel : "";
+          const pins: CritiquePin[] = Array.isArray(data.critiquePins) ? data.critiquePins : [];
 
           // ---- Advanced scoring calculation (via scoring utility) ----
           const { total, breakdown, normalizedSkill } = calculateTokens({
-            skillLevel: data.skillLevel || "intermediate",
+            skillLevel: rawSkill || "beginner",
             mediumMatch: data.mediumMatch === true,
             isAnalog: data.isAnalog === true,
             experimentationLevel: data.experimentationLevel || "low",
-            critiquePins: Array.isArray(data.critiquePins) ? data.critiquePins : [],
+            critiquePins: pins,
           });
 
           addTokens(total, `Artwork analyzed — ${normalizedSkill} level`);
 
-          const pins: CritiquePin[] = Array.isArray(data.critiquePins) ? data.critiquePins : [];
-
           setAnalysis({
             loading: false,
-            feedback: data.feedback,
+            feedback: feedbackText,
             error: null,
             errorType: null,
             aiDetected: false,
@@ -186,7 +189,7 @@ function AppContent() {
               file: selectedFile,
               skillLevel: normalizedSkill,
               tokensEarned: total,
-              feedback: data.feedback,
+              feedback: feedbackText,
               critiquePins: pins,
               medium: medium,
               mediumMatch: data.mediumMatch === true,
@@ -195,10 +198,6 @@ function AppContent() {
             }).then((saved) => {
               if (saved) setAnalysis((prev) => ({ ...prev, savedToPortfolio: true }));
             });
-          }
-
-          if (!data) {
-            throw new Error("No response received from the AI");
           }
 
         } catch (err) {
