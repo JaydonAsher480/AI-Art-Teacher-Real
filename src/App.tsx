@@ -17,15 +17,22 @@ import MasterpieceModal from "@/components/MasterpieceModal";
 import { RewardProvider, useReward } from "@/context/RewardContext";
 import { SeasonProvider, useSeason } from "@/context/SeasonContext";
 import { MediumProvider, useMedium, MEDIUM_API_VALUES } from "@/context/MediumContext";
+import {
+  calculateTokens,
+  AI_PENALTY,
+  SKILL_LABELS,
+  type TokenBreakdownLine,
+  type SkillLevel,
+} from "@/lib/scoring";
 
 interface AnalysisState {
   loading: boolean;
   feedback: string | null;
   error: string | null;
   aiDetected: boolean;
-  skillLevel: string | null;
+  skillLevel: SkillLevel | null;
   tokensAwarded: number;
-  bonusDetails: string[];
+  tokenBreakdown: TokenBreakdownLine[];
 }
 
 interface MasterpieceState {
@@ -42,7 +49,7 @@ const INITIAL_STATE: AnalysisState = {
   aiDetected: false,
   skillLevel: null,
   tokensAwarded: 0,
-  bonusDetails: [],
+  tokenBreakdown: [],
 };
 
 const INITIAL_MASTERPIECE: MasterpieceState = {
@@ -54,18 +61,6 @@ const INITIAL_MASTERPIECE: MasterpieceState = {
 
 const API_URL = import.meta.env.VITE_SUPABASE_URL;
 const API_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-const SKILL_TOKEN_MAP: Record<string, number> = {
-  beginner: 5,
-  intermediate: 10,
-  advanced: 15,
-  master: 25,
-};
-
-const AI_PENALTY = 15;
-const ANALOG_BONUS = 50;
-const EXPERIMENTATION_BONUS = 30;
-const MEDIUM_MULTIPLIER = 1.5;
 
 function AppContent() {
   const { tokens, unlocks, addTokens, subtractTokens, activeBackground, purchasedBackgrounds } = useReward();
@@ -135,7 +130,7 @@ function AppContent() {
               aiDetected: true,
               skillLevel: null,
               tokensAwarded: -AI_PENALTY,
-              bonusDetails: [],
+              tokenBreakdown: [],
             });
             return;
           }
@@ -144,39 +139,24 @@ function AppContent() {
             throw new Error("No feedback received from the AI");
           }
 
-          // ---- Advanced scoring calculation ----
-          const skillLevel = (data.skillLevel || "intermediate").toLowerCase();
-          let baseTokens = SKILL_TOKEN_MAP[skillLevel] ?? 10;
-          const bonusDetails: string[] = [];
+          // ---- Advanced scoring calculation (via scoring utility) ----
+          const { total, breakdown, normalizedSkill } = calculateTokens({
+            skillLevel: data.skillLevel || "intermediate",
+            mediumMatch: data.mediumMatch === true,
+            isAnalog: data.isAnalog === true,
+            experimentationLevel: data.experimentationLevel || "low",
+          });
 
-          // Preferred medium 1.5x multiplier
-          if (data.mediumMatch === true) {
-            baseTokens = Math.round(baseTokens * MEDIUM_MULTIPLIER);
-            bonusDetails.push(`Preferred medium match — 1.5x multiplier applied`);
-          }
-
-          // Analog art bonus (+50)
-          if (data.isAnalog === true) {
-            baseTokens += ANALOG_BONUS;
-            bonusDetails.push(`Traditional analog art detected — +${ANALOG_BONUS} bonus`);
-          }
-
-          // Experimentation bonus (+30)
-          if (data.experimentationLevel === "high") {
-            baseTokens += EXPERIMENTATION_BONUS;
-            bonusDetails.push(`High experimentation — +${EXPERIMENTATION_BONUS} Innovator Bonus`);
-          }
-
-          addTokens(baseTokens, `Artwork analyzed — ${skillLevel} level`);
+          addTokens(total, `Artwork analyzed — ${normalizedSkill} level`);
 
           setAnalysis({
             loading: false,
             feedback: data.feedback,
             error: null,
             aiDetected: false,
-            skillLevel,
-            tokensAwarded: baseTokens,
-            bonusDetails,
+            skillLevel: normalizedSkill,
+            tokensAwarded: total,
+            tokenBreakdown: breakdown,
           });
         } catch (err) {
           setAnalysis({
@@ -478,51 +458,68 @@ function AppContent() {
                     </div>
 
                     {analysis.skillLevel && (
-                      <div className="px-6 sm:px-8 py-4 border-t border-accent-amber/20 bg-gradient-to-r from-pastel-sage/20 to-pastel-amber/20 flex flex-col gap-3 relative z-10">
-                        <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="px-6 sm:px-8 py-5 border-t border-accent-amber/20 bg-gradient-to-br from-pastel-sage/15 via-white/40 to-pastel-amber/15 relative z-10">
+                        <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
                           <div className="flex items-center gap-2">
                             <Award size={16} className="text-accent-sage" />
                             <span className="text-sm text-deep-earth">
-                              Skill level: <span className="font-semibold capitalize gradient-text-sage">{analysis.skillLevel}</span>
+                              Skill level: <span className="font-semibold gradient-text-sage">{SKILL_LABELS[analysis.skillLevel]}</span>
                             </span>
                           </div>
                           <motion.div
                             initial={{ scale: 0, rotate: -10 }}
                             animate={{ scale: 1, rotate: 0 }}
                             transition={{ type: "spring", stiffness: 300, damping: 15, delay: 0.3 }}
-                            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 shadow-glow-amber ${
-                              analysis.tokensAwarded < 0
-                                ? "bg-gradient-to-r from-accent-rose to-accent-rose-light"
-                                : "bg-gradient-to-r from-accent-amber to-accent-coral"
-                            }`}
+                            className="flex items-center gap-1.5 rounded-full px-4 py-2 shadow-glow-amber bg-gradient-to-r from-accent-amber to-accent-coral"
                           >
-                            <Coins size={14} className="text-white" />
-                            <span className="text-xs font-bold text-white">
-                              {analysis.tokensAwarded > 0 ? "+" : ""}{analysis.tokensAwarded} tokens
+                            <Coins size={16} className="text-white" />
+                            <span className="text-sm font-bold text-white">
+                              +{analysis.tokensAwarded} tokens earned
                             </span>
                           </motion.div>
                         </div>
 
-                        {analysis.bonusDetails.length > 0 && (
-                          <div className="flex flex-wrap gap-2">
-                            {analysis.bonusDetails.map((detail, i) => {
-                              const isAnalog = detail.includes("analog");
-                              const isExp = detail.includes("experimentation");
-                              const Icon = isAnalog ? Hand : isExp ? FlaskConical : Sparkles;
-                              const color = isAnalog ? "text-accent-sage" : isExp ? "text-accent-lavender" : "text-accent-amber-deep";
+                        {analysis.tokenBreakdown.length > 0 && (
+                          <div className="bg-white/60 backdrop-blur-sm rounded-2xl border border-sand/40 shadow-card-soft p-4 space-y-2">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-brown mb-1">Token Breakdown</p>
+                            {analysis.tokenBreakdown.map((line, i) => {
+                              const Icon = line.type === "base" ? Award
+                                : line.type === "multiplier" ? Sparkles
+                                : line.type === "bonus" && line.label.includes("analog") ? Hand
+                                : line.type === "bonus" && line.label.includes("Innovator") ? FlaskConical
+                                : Sparkles;
+                              const color = line.type === "base" ? "text-deep-earth"
+                                : line.type === "multiplier" ? "text-accent-amber-deep"
+                                : line.type === "bonus" && line.label.includes("analog") ? "text-accent-sage"
+                                : line.type === "bonus" && line.label.includes("Innovator") ? "text-accent-lavender"
+                                : "text-accent-amber-deep";
                               return (
-                                <motion.span
+                                <motion.div
                                   key={i}
-                                  initial={{ opacity: 0, scale: 0.9 }}
-                                  animate={{ opacity: 1, scale: 1 }}
-                                  transition={{ delay: 0.4 + i * 0.1 }}
-                                  className={`inline-flex items-center gap-1.5 bg-white/70 rounded-full px-3 py-1 text-xs font-medium ${color}`}
+                                  initial={{ opacity: 0, x: -8 }}
+                                  animate={{ opacity: 1, x: 0 }}
+                                  transition={{ delay: 0.35 + i * 0.08 }}
+                                  className="flex items-center justify-between"
                                 >
-                                  <Icon size={12} />
-                                  {detail}
-                                </motion.span>
+                                  <div className="flex items-center gap-2">
+                                    <Icon size={14} className={color} />
+                                    <span className="text-sm text-muted-brown">{line.label}</span>
+                                  </div>
+                                  <span className={`text-sm font-semibold tabular-nums ${color}`}>
+                                    +{line.amount}
+                                  </span>
+                                </motion.div>
                               );
                             })}
+                            <div className="flex items-center justify-between pt-2 mt-1 border-t border-sand/40">
+                              <div className="flex items-center gap-2">
+                                <Coins size={16} className="text-accent-amber-deep" />
+                                <span className="text-sm font-bold text-deep-earth">Total Awarded</span>
+                              </div>
+                              <span className="text-lg font-bold tabular-nums gradient-text-sunset">
+                                +{analysis.tokensAwarded}
+                              </span>
+                            </div>
                           </div>
                         )}
                       </div>

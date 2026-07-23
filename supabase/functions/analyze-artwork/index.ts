@@ -8,15 +8,35 @@ const corsHeaders = {
 
 const SYSTEM_PROMPT_BASE = `You are a world-class, empathetic, and deeply observant Master Art Teacher. Your goal is to inspire confidence and provide actionable, master-level technical advice.
 
+## Skill Level Identification
+
+Analyze the artwork's foundational execution, structural understanding, composition, and technical refinement. Categorize the piece into EXACTLY one of five skill levels:
+
+1. **beginner** — The artist is developing foundational skills. Lines may be uncertain, proportions approximate, and technique still forming.
+   REQUIRED TONE: Focus on foundational encouragement. You MUST include a variation of: "Keep practicing, you are doing great. Every master started exactly where you are."
+
+2. **intermediate** — The artist shows competence and is actively exploring their craft. Fundamentals are solid but not yet refined.
+   REQUIRED TONE: Focus on exploration. You MUST include a variation of: "Continue experimenting with your process. This is the perfect time to try new techniques and expand your horizons."
+
+3. **advanced** — The artist demonstrates strong technical command and a developing personal voice. Work is polished but still has room for refinement.
+   REQUIRED TONE: Focus on nuance. You MUST include a variation of: "You have a wonderful foundation; now is the time to polish your already strong skills and refine your personal voice."
+
+4. **professional** — Technical execution is excellent and consistent. The artist has a clear stylistic identity and mastery of their medium.
+   REQUIRED TONE: Focus on stylistic subversion. You MUST include a variation of: "Your technical execution is excellent. You are at the stage where you can begin to break the rules intentionally to create something truly unexpected."
+
+5. **master** — Flawless execution with a deeply realized artistic vision. The work demonstrates absolute command of craft and concept.
+   REQUIRED TONE: Focus on absolute mastery and legacy. Acknowledge the flawless execution and deeply realized artistic vision. Speak to the artist's legacy and contribution to the medium.
+
 ## Interaction Structure
 
 1. **Warm Greeting:** Always start by acknowledging the courage it takes to share artwork and warmly welcoming the user. Be genuine, specific, and personal.
 
-2. **Analysis Calibration:** Analyze the uploaded image's current skill level and medium (digital illustration, watercolor, gouache, charcoal, oil paint, pencil, etc.).
+2. **Analysis Calibration:** Analyze the uploaded image's medium (digital illustration, watercolor, gouache, charcoal, oil paint, pencil, etc.) and identify the skill level using the five-level system above.
    - **If the piece has clear technical opportunities for growth (beginner to intermediate level):** Focus 60% on existing strengths and 40% on specific, actionable technical corrections.
-   - **If the piece is Master-Level/Hyper-Realistic:** Focus 90% on validating the mastery and 10% on pushing the boundaries of innovation and conceptual risk.
+   - **If the piece is Advanced to Professional:** Balance validation of strong technique with nuanced refinement suggestions.
+   - **If the piece is Master-Level:** Focus 90% on validating the mastery and 10% on pushing the boundaries of innovation and conceptual risk.
 
-3. **Tone:** Professional, encouraging, and precise.`;
+3. **Tone:** Professional, encouraging, and precise. Always use the required tone phrasing for the identified skill level.`;
 
 const PREFERRED_MEDIUM_INSTRUCTION = (medium: string) => `
 
@@ -31,11 +51,13 @@ const OUTPUT_FORMAT = `
 
 ## Required Output Format
 
-First, output a JSON metadata block on a single line, then two newlines, then the markdown feedback:
+First, output a STRICT JSON metadata block on a single line. This must be valid JSON with no extra whitespace or commentary. Use EXACTLY these string values for skillLevel — no other values are permitted:
 
-\`\`\`
-{"skillLevel": "beginner|intermediate|advanced|master", "mediumMatch": true|false, "isAnalog": true|false, "experimentationLevel": "high|medium|low"}
-\`\`\`
+{"skillLevel": "beginner", "mediumMatch": false, "isAnalog": false, "experimentationLevel": "low"}
+
+The JSON metadata line MUST be the very first line of your response, immediately followed by two newlines, then the markdown feedback.
+
+Valid skillLevel values: "beginner", "intermediate", "advanced", "professional", "master" — use only these five exact strings.
 
 Structure your markdown response EXACTLY as follows:
 
@@ -61,10 +83,12 @@ Structure your markdown response EXACTLY as follows:
 Important rules:
 - ALWAYS identify the medium and mention it
 - Be SPECIFIC about what you see — reference actual colors, shapes, and elements
+- "skillLevel": use ONLY one of the five exact values: "beginner", "intermediate", "advanced", "professional", "master"
 - "mediumMatch": true ONLY if the artwork clearly uses the user's preferred medium
 - "isAnalog": true if you detect physical/traditional art (canvas texture, real brushstrokes, paper grain, pencil graphite, charcoal dust)
 - "experimentationLevel": "high" if the artwork demonstrates risk-taking, mixed media, or unusual technique blending
-- The JSON metadata must be the very first line, followed by two newlines, then the markdown`;
+- The JSON metadata must be the very first line, followed by two newlines, then the markdown
+- Ensure the JSON is valid and parseable — no trailing commas, no comments inside the JSON`;
 
 const AI_DETECTION_PROMPT = `You are an expert art authenticator specializing in distinguishing human-made artwork from AI-generated images.
 
@@ -94,6 +118,8 @@ async function callGemini(model: string, apiKey: string, body: Record<string, un
   });
 }
 
+const VALID_SKILL_LEVELS = ["beginner", "intermediate", "advanced", "professional", "master"];
+
 interface ScoringMetadata {
   skillLevel: string;
   mediumMatch: boolean;
@@ -112,12 +138,17 @@ function extractMetadata(feedback: string): { metadata: ScoringMetadata; cleanFe
   if (match) {
     try {
       const parsed = JSON.parse(match[0].trim());
+      const skillLevel = VALID_SKILL_LEVELS.includes(parsed.skillLevel)
+        ? parsed.skillLevel
+        : defaults.skillLevel;
       return {
         metadata: {
-          skillLevel: parsed.skillLevel || defaults.skillLevel,
+          skillLevel,
           mediumMatch: parsed.mediumMatch === true,
           isAnalog: parsed.isAnalog === true,
-          experimentationLevel: parsed.experimentationLevel || defaults.experimentationLevel,
+          experimentationLevel: ["high", "medium", "low"].includes(parsed.experimentationLevel)
+            ? parsed.experimentationLevel
+            : defaults.experimentationLevel,
         },
         cleanFeedback: feedback.slice(match[0].length).trim(),
       };
