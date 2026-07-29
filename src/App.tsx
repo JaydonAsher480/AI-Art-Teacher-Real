@@ -1,6 +1,6 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Palette, Sparkles, AlertCircle, RotateCcw, Coins, ShieldAlert, Award, Store, FlaskConical, Hand, GalleryHorizontalEnd, ImagePlus } from "lucide-react";
+import { Palette, Sparkles, AlertCircle, RotateCcw, Coins, ShieldAlert, Award, Store, FlaskConical, Hand, GalleryHorizontalEnd, ImagePlus, Accessibility, Trophy } from "lucide-react";
 import UploadZone from "@/components/UploadZone";
 import LoadingAnalysis from "@/components/LoadingAnalysis";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
@@ -16,9 +16,15 @@ import PreferredMediumSelector from "@/components/PreferredMediumSelector";
 import MasterpieceModal from "@/components/MasterpieceModal";
 import Portfolio from "@/components/Portfolio";
 import CritiquePinsOverlay from "@/components/CritiquePinsOverlay";
+import AccessibilityPanel from "@/components/AccessibilityPanel";
+import AudioNarration from "@/components/AudioNarration";
+import AchievementBadge from "@/components/AchievementBadge";
+import BadgeToast from "@/components/BadgeToast";
 import { RewardProvider, useReward } from "@/context/RewardContext";
 import { SeasonProvider, useSeason } from "@/context/SeasonContext";
 import { MediumProvider, useMedium, MEDIUM_API_VALUES } from "@/context/MediumContext";
+import { AccessibilityProvider, useAccessibility } from "@/context/AccessibilityContext";
+import { AchievementProvider, useAchievements } from "@/context/AchievementContext";
 import { usePortfolio } from "@/hooks/usePortfolio";
 import {
   calculateTokens,
@@ -77,6 +83,8 @@ function AppContent() {
   const { season } = useSeason();
   const { medium } = useMedium();
   const portfolio = usePortfolio();
+  const { sensoryMode, fontSize, fontFamily, contrast } = useAccessibility();
+  const { recordUpload, recordFollowup } = useAchievements();
   const [view, setView] = useState<"studio" | "gallery">("studio");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -84,6 +92,22 @@ function AppContent() {
   const [shopOpen, setShopOpen] = useState(false);
   const [masterpiece, setMasterpiece] = useState<MasterpieceState>(INITIAL_MASTERPIECE);
   const [lastImageBase64, setLastImageBase64] = useState<string | null>(null);
+  const [accessibilityOpen, setAccessibilityOpen] = useState(false);
+  const [achievementsOpen, setAchievementsOpen] = useState(false);
+
+  // Apply accessibility classes to document body
+  useEffect(() => {
+    const body = document.body;
+    body.classList.remove("sensory-reduced", "sensory-minimal", "font-dyslexic", "text-sm-base", "text-base-default", "text-lg-base", "text-xl-base", "contrast-high");
+    if (sensoryMode === "reduced") body.classList.add("sensory-reduced");
+    if (sensoryMode === "minimal") body.classList.add("sensory-minimal");
+    if (fontFamily === "dyslexic") body.classList.add("font-dyslexic");
+    if (fontSize === "sm") body.classList.add("text-sm-base");
+    else body.classList.add("text-base-default");
+    if (fontSize === "lg") body.classList.add("text-lg-base");
+    if (fontSize === "xl") body.classList.add("text-xl-base");
+    if (contrast === "high") body.classList.add("contrast-high");
+  }, [sensoryMode, fontSize, fontFamily, contrast]);
 
   const handleImageSelected = useCallback((file: File) => {
     setSelectedFile(file);
@@ -169,6 +193,7 @@ function AppContent() {
           });
 
           addTokens(total, `Artwork analyzed — ${normalizedSkill} level`);
+          recordUpload(medium, total);
 
           setAnalysis({
             loading: false,
@@ -356,6 +381,30 @@ function AppContent() {
               </div>
               <PreferredMediumSelector variant={isWinter ? "dark" : "light"} />
               <SeasonalControl />
+              <button
+                onClick={() => setAchievementsOpen(true)}
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-full px-3.5 py-2 transition-all ${
+                  isWinter
+                    ? "bg-white/20 text-cream hover:bg-white/30"
+                    : "bg-white/60 text-deep-earth hover:bg-white/80 border border-sand/40"
+                }`}
+                aria-label="View achievements"
+              >
+                <Trophy size={14} />
+                <span className="hidden sm:inline">Badges</span>
+              </button>
+              <button
+                onClick={() => setAccessibilityOpen(true)}
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-full px-3.5 py-2 transition-all ${
+                  isWinter
+                    ? "bg-white/20 text-cream hover:bg-white/30"
+                    : "bg-white/60 text-deep-earth hover:bg-white/80 border border-sand/40"
+                }`}
+                aria-label="Open accessibility settings"
+              >
+                <Accessibility size={14} />
+                <span className="hidden sm:inline">Access</span>
+              </button>
               <button
                 onClick={() => setShopOpen(true)}
                 className="inline-flex items-center gap-1.5 bg-gradient-to-r from-accent-amber to-accent-coral text-white text-xs font-semibold rounded-full px-3.5 py-2 shadow-card-soft hover:shadow-glow-amber transition-all"
@@ -581,6 +630,9 @@ function AppContent() {
                     </div>
 
                     <div className="px-6 sm:px-8 py-6 max-h-[500px] overflow-y-auto scroll-warm relative z-10">
+                      <div className="mb-4">
+                        <AudioNarration text={analysis.feedback} autoStart />
+                      </div>
                       <MarkdownRenderer content={analysis.feedback} />
                     </div>
 
@@ -656,6 +708,7 @@ function AppContent() {
                   <FollowupChat
                     artworkContext={analysis.feedback}
                     onTokensEarned={addTokens}
+                    onQuestionAsked={recordFollowup}
                     apiBase={API_URL}
                     apiKey={API_KEY}
                   />
@@ -699,6 +752,10 @@ function AppContent() {
       />
 
       <UnlockToast />
+      <BadgeToast />
+
+      <AccessibilityPanel open={accessibilityOpen} onClose={() => setAccessibilityOpen(false)} />
+      <AchievementBadge open={achievementsOpen} onClose={() => setAchievementsOpen(false)} />
     </div>
   );
 }
@@ -707,9 +764,13 @@ export default function App() {
   return (
     <SeasonProvider>
       <MediumProvider>
-        <RewardProvider>
-          <AppContent />
-        </RewardProvider>
+        <AccessibilityProvider>
+          <AchievementProvider>
+            <RewardProvider>
+              <AppContent />
+            </RewardProvider>
+          </AchievementProvider>
+        </AccessibilityProvider>
       </MediumProvider>
     </SeasonProvider>
   );

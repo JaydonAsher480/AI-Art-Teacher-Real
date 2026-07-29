@@ -1,7 +1,12 @@
 import { motion } from "framer-motion";
-import { Coins, Check, Lock, Sparkles, Mountain, Palette, Wand2, Loader2 } from "lucide-react";
+import {
+  Coins, Check, Lock, Sparkles, Mountain, Palette, Wand2, Loader2,
+  Music, Brush, Frame, Star,
+} from "lucide-react";
 import { useState } from "react";
 import { useReward, type ShopBackground, type ShopItem } from "@/context/RewardContext";
+
+type Category = "all" | "backgrounds" | "tools" | "cosmetic";
 
 interface ShopItemDef {
   id: string;
@@ -12,6 +17,8 @@ interface ShopItemDef {
   accent: string;
   type: "background" | "item";
   value: string;
+  category: Category;
+  badge?: string;
 }
 
 const SHOP_ITEMS: ShopItemDef[] = [
@@ -24,6 +31,7 @@ const SHOP_ITEMS: ShopItemDef[] = [
     accent: "from-amber-400 to-yellow-600",
     type: "background",
     value: "greek-mythology",
+    category: "backgrounds",
   },
   {
     id: "chinese-art",
@@ -34,6 +42,7 @@ const SHOP_ITEMS: ShopItemDef[] = [
     accent: "from-emerald-600 to-teal-800",
     type: "background",
     value: "chinese-art",
+    category: "backgrounds",
   },
   {
     id: "generate-masterpiece",
@@ -44,7 +53,72 @@ const SHOP_ITEMS: ShopItemDef[] = [
     accent: "from-purple-500 to-fuchsia-600",
     type: "item",
     value: "generate-masterpiece",
+    category: "tools",
+    badge: "Premium",
   },
+  {
+    id: "frame-gold",
+    name: "Golden Frame",
+    description: "Wrap your next critique in an ornate golden gallery frame. A prestigious touch for your feedback card.",
+    cost: 40,
+    icon: Frame,
+    accent: "from-amber-400 to-orange-500",
+    type: "item",
+    value: "frame-gold",
+    category: "cosmetic",
+  },
+  {
+    id: "frame-baroque",
+    name: "Baroque Frame",
+    description: "An elaborate baroque frame with carved details. Make every critique feel like a museum exhibition.",
+    cost: 60,
+    icon: Frame,
+    accent: "from-amber-700 to-yellow-800",
+    type: "item",
+    value: "frame-baroque",
+    category: "cosmetic",
+  },
+  {
+    id: "ambient-sounds",
+    name: "Ambient Studio Sounds",
+    description: "Unlock background ambient audio — gentle brushstrokes, birdsong, or rain — while you create and reflect.",
+    cost: 50,
+    icon: Music,
+    accent: "from-sky-400 to-blue-600",
+    type: "item",
+    value: "ambient-sounds",
+    category: "tools",
+  },
+  {
+    id: "critique-spotlight",
+    name: "Critique Spotlight",
+    description: "A dramatic spotlight effect illuminates your artwork during analysis. Makes the review feel cinematic.",
+    cost: 35,
+    icon: Star,
+    accent: "from-yellow-400 to-amber-500",
+    type: "item",
+    value: "critique-spotlight",
+    category: "cosmetic",
+  },
+  {
+    id: "extra-critique",
+    name: "Deep Dive Critique",
+    description: "Unlock an extended, more detailed critique with additional technique recommendations and master studies.",
+    cost: 80,
+    icon: Brush,
+    accent: "from-rose-400 to-pink-600",
+    type: "item",
+    value: "extra-critique",
+    category: "tools",
+    badge: "Best Value",
+  },
+];
+
+const CATEGORIES: { value: Category; label: string }[] = [
+  { value: "all", label: "All Items" },
+  { value: "backgrounds", label: "Backgrounds" },
+  { value: "tools", label: "Tools" },
+  { value: "cosmetic", label: "Cosmetic" },
 ];
 
 interface TokenShopProps {
@@ -56,6 +130,7 @@ interface TokenShopProps {
 export default function TokenShop({ open, onClose, onGenerateMasterpiece }: TokenShopProps) {
   const { tokens, purchasedBackgrounds, purchasedItems, activeBackground, purchaseBackground, purchaseItem, setActiveBackground } = useReward();
   const [generating, setGenerating] = useState(false);
+  const [category, setCategory] = useState<Category>("all");
 
   const handlePurchase = (item: ShopItemDef) => {
     if (item.type === "background") {
@@ -65,10 +140,16 @@ export default function TokenShop({ open, onClose, onGenerateMasterpiece }: Toke
         purchaseBackground(item.value as ShopBackground, item.cost);
       }
     } else {
-      if (purchasedItems.includes(item.value as ShopItem)) {
-        triggerMasterpiece();
-      } else if (purchaseItem(item.value as ShopItem, item.cost)) {
-        triggerMasterpiece();
+      if (item.value === "generate-masterpiece") {
+        if (purchasedItems.includes(item.value as ShopItem)) {
+          triggerMasterpiece();
+        } else if (purchaseItem(item.value as ShopItem, item.cost)) {
+          triggerMasterpiece();
+        }
+      } else {
+        if (!purchasedItems.includes(item.value as ShopItem)) {
+          purchaseItem(item.value as ShopItem, item.cost);
+        }
       }
     }
   };
@@ -77,6 +158,8 @@ export default function TokenShop({ open, onClose, onGenerateMasterpiece }: Toke
     setGenerating(true);
     onGenerateMasterpiece();
   };
+
+  const filteredItems = category === "all" ? SHOP_ITEMS : SHOP_ITEMS.filter((i) => i.category === category);
 
   if (!open) return null;
 
@@ -124,9 +207,26 @@ export default function TokenShop({ open, onClose, onGenerateMasterpiece }: Toke
           </div>
         </div>
 
+        {/* Category Tabs */}
+        <div className="flex gap-2 px-6 pt-4 pb-2 border-b border-sand/30">
+          {CATEGORIES.map((cat) => (
+            <button
+              key={cat.value}
+              onClick={() => setCategory(cat.value)}
+              className={`text-xs font-semibold rounded-full px-3.5 py-1.5 transition-all ${
+                category === cat.value
+                  ? "bg-gradient-to-r from-accent-amber to-accent-coral text-white shadow-sticker"
+                  : "bg-white/50 text-muted-brown hover:bg-white/80"
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+
         {/* Items */}
-        <div className="overflow-y-auto scroll-warm p-6 space-y-4">
-          {SHOP_ITEMS.map((item) => {
+        <div className="overflow-y-auto scroll-warm p-6 space-y-3">
+          {filteredItems.map((item) => {
             const isBg = item.type === "background";
             const bgValue = item.value as ShopBackground;
             const itemValue = item.value as ShopItem;
@@ -135,14 +235,21 @@ export default function TokenShop({ open, onClose, onGenerateMasterpiece }: Toke
             const canAfford = tokens >= item.cost;
             const disabled = !isPurchased && !canAfford;
             const Icon = item.icon;
+            const isMasterpiece = item.value === "generate-masterpiece";
 
             return (
-              <div
+              <motion.div
                 key={item.id}
-                className={`relative bg-white/70 rounded-2xl border-2 p-5 transition-all duration-200 ${
+                layout
+                className={`relative bg-white/70 rounded-2xl border-2 p-4 transition-all duration-200 ${
                   isActive ? "border-accent-sage shadow-glow-sage" : isPurchased ? "border-accent-sage/40" : disabled ? "border-sand/40 opacity-60" : "border-sand/50 hover:border-accent-amber/40"
                 }`}
               >
+                {item.badge && (
+                  <div className="absolute -top-2 right-3 bg-gradient-to-r from-accent-rose to-accent-coral text-white text-[9px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sticker">
+                    {item.badge}
+                  </div>
+                )}
                 <div className="flex items-start gap-4">
                   <div className={`flex-shrink-0 w-12 h-12 rounded-xl bg-gradient-to-br ${item.accent} flex items-center justify-center shadow-sticker`}>
                     <Icon size={24} className="text-white" />
@@ -158,17 +265,26 @@ export default function TokenShop({ open, onClose, onGenerateMasterpiece }: Toke
                       </div>
 
                       {isPurchased ? (
-                        <button
-                          onClick={() => handlePurchase(item)}
-                          className={`inline-flex items-center gap-1.5 text-sm font-medium rounded-full px-4 py-2 transition-all ${
-                            isActive
-                              ? "bg-accent-sage text-white"
-                              : "bg-pastel-sage/40 text-accent-sage hover:bg-pastel-sage/60"
-                          }`}
-                        >
-                          {isActive ? (<><Check size={14} /> Active</>) : (<><Sparkles size={14} /> {isBg ? "Activate" : "Use"}</>)}
-                        </button>
-                      ) : generating && item.id === "generate-masterpiece" ? (
+                        isMasterpiece ? (
+                          <button
+                            onClick={() => handlePurchase(item)}
+                            className="inline-flex items-center gap-1.5 text-sm font-medium rounded-full px-4 py-2 bg-gradient-to-r from-purple-500 to-fuchsia-600 text-white hover:shadow-glow-rose transition-all"
+                          >
+                            <Sparkles size={14} /> Generate
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => handlePurchase(item)}
+                            className={`inline-flex items-center gap-1.5 text-sm font-medium rounded-full px-4 py-2 transition-all ${
+                              isActive
+                                ? "bg-accent-sage text-white"
+                                : "bg-pastel-sage/40 text-accent-sage hover:bg-pastel-sage/60"
+                            }`}
+                          >
+                            {isActive ? (<><Check size={14} /> Active</>) : isBg ? (<><Sparkles size={14} /> Activate</>) : (<><Check size={14} /> Owned</>)}
+                          </button>
+                        )
+                      ) : isMasterpiece && generating ? (
                         <div className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-brown px-4 py-2">
                           <Loader2 size={14} className="animate-spin" /> Generating...
                         </div>
@@ -188,7 +304,7 @@ export default function TokenShop({ open, onClose, onGenerateMasterpiece }: Toke
                     </div>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
         </div>

@@ -6,6 +6,7 @@ import MarkdownRenderer from "@/components/MarkdownRenderer";
 interface FollowupChatProps {
   artworkContext: string | null;
   onTokensEarned: (amount: number, reason: string) => void;
+  onQuestionAsked?: () => void;
   apiBase: string;
   apiKey: string;
 }
@@ -15,7 +16,7 @@ interface Message {
   content: string;
 }
 
-export default function FollowupChat({ artworkContext, onTokensEarned, apiBase, apiKey }: FollowupChatProps) {
+export default function FollowupChat({ artworkContext, onTokensEarned, onQuestionAsked, apiBase, apiKey }: FollowupChatProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -34,6 +35,7 @@ export default function FollowupChat({ artworkContext, onTokensEarned, apiBase, 
     setMessages(newMessages);
     setInput("");
     setLoading(true);
+    if (onQuestionAsked) onQuestionAsked();
 
     try {
       const response = await fetch(`${apiBase}/functions/v1/analyze-artwork`, {
