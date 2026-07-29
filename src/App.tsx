@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Palette, Sparkles, AlertCircle, RotateCcw, Coins, ShieldAlert, Award, Store, FlaskConical, Hand, GalleryHorizontalEnd, ImagePlus, Accessibility, Trophy } from "lucide-react";
+import { Palette, Sparkles, AlertCircle, RotateCcw, Coins, ShieldAlert, Award, Store, FlaskConical, Hand, GalleryHorizontalEnd, ImagePlus, Accessibility, Trophy, Brain, Focus, Layers } from "lucide-react";
 import UploadZone from "@/components/UploadZone";
 import LoadingAnalysis from "@/components/LoadingAnalysis";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
@@ -20,11 +20,16 @@ import AccessibilityPanel from "@/components/AccessibilityPanel";
 import AudioNarration from "@/components/AudioNarration";
 import AchievementBadge from "@/components/AchievementBadge";
 import BadgeToast from "@/components/BadgeToast";
+import LearningProfileSelector from "@/components/LearningProfileSelector";
+import FocusMode from "@/components/FocusMode";
+import StepByStepFeedback from "@/components/StepByStepFeedback";
+import SensoryCheckIn, { type Mood } from "@/components/SensoryCheckIn";
 import { RewardProvider, useReward } from "@/context/RewardContext";
 import { SeasonProvider, useSeason } from "@/context/SeasonContext";
 import { MediumProvider, useMedium, MEDIUM_API_VALUES } from "@/context/MediumContext";
 import { AccessibilityProvider, useAccessibility } from "@/context/AccessibilityContext";
 import { AchievementProvider, useAchievements } from "@/context/AchievementContext";
+import { LearningProfileProvider, useLearningProfile, buildProfilePromptString } from "@/context/LearningProfileContext";
 import { usePortfolio } from "@/hooks/usePortfolio";
 import {
   calculateTokens,
@@ -85,6 +90,7 @@ function AppContent() {
   const portfolio = usePortfolio();
   const { sensoryMode, fontSize, fontFamily, contrast } = useAccessibility();
   const { recordUpload, recordFollowup } = useAchievements();
+  const { profile, feedbackStyle, detailLevel, pacingEnabled, positiveFirst, oneThingAtATime, plainLanguage, customNote } = useLearningProfile();
   const [view, setView] = useState<"studio" | "gallery">("studio");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -94,6 +100,12 @@ function AppContent() {
   const [lastImageBase64, setLastImageBase64] = useState<string | null>(null);
   const [accessibilityOpen, setAccessibilityOpen] = useState(false);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [checkInShow, setCheckInShow] = useState(false);
+  const [stepByStep, setStepByStep] = useState(false);
+
+  const profilePromptString = buildProfilePromptString({ profile, feedbackStyle, detailLevel, pacingEnabled, positiveFirst, oneThingAtATime, plainLanguage, customNote });
 
   // Apply accessibility classes to document body
   useEffect(() => {
@@ -144,6 +156,7 @@ function AppContent() {
               imageBase64: base64,
               mimeType: selectedFile.type,
               preferredMedium: MEDIUM_API_VALUES[medium],
+              profilePrompt: profilePromptString,
             }),
           });
 
@@ -379,6 +392,18 @@ function AppContent() {
                   )}
                 </button>
               </div>
+              <button
+                onClick={() => setProfileOpen(true)}
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-full px-3.5 py-2 transition-all ${
+                  isWinter
+                    ? "bg-white/20 text-cream hover:bg-white/30"
+                    : "bg-white/60 text-deep-earth hover:bg-white/80 border border-sand/40"
+                }`}
+                aria-label="Set learning profile"
+              >
+                <Brain size={14} />
+                <span className="hidden sm:inline">Profile</span>
+              </button>
               <PreferredMediumSelector variant={isWinter ? "dark" : "light"} />
               <SeasonalControl />
               <button
@@ -512,7 +537,10 @@ function AppContent() {
                 className="mt-5 flex flex-col items-center gap-3"
               >
                 <button
-                  onClick={handleAnalyze}
+                  onClick={() => {
+                    if (profile !== "none") setCheckInShow(true);
+                    else handleAnalyze();
+                  }}
                   className="group inline-flex items-center gap-2.5 bg-gradient-to-r from-accent-amber via-accent-coral to-accent-rose hover:shadow-glow-amber text-white font-semibold px-7 py-3.5 rounded-full shadow-card-color transition-all duration-200"
                 >
                   <Sparkles size={18} className="text-white group-hover:rotate-12 transition-transform" />
@@ -630,10 +658,32 @@ function AppContent() {
                     </div>
 
                     <div className="px-6 sm:px-8 py-6 max-h-[500px] overflow-y-auto scroll-warm relative z-10">
-                      <div className="mb-4">
+                      <div className="mb-4 flex flex-wrap items-center gap-3">
                         <AudioNarration text={analysis.feedback} autoStart />
+                        <button
+                          onClick={() => setStepByStep(!stepByStep)}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium border transition-all ${
+                            stepByStep
+                              ? "bg-accent-sage text-white border-accent-sage"
+                              : "bg-white/60 text-deep-earth border-sand/40 hover:bg-white/80"
+                          }`}
+                        >
+                          <Layers size={12} />
+                          {stepByStep ? "Reading mode on" : "Read step-by-step"}
+                        </button>
+                        <button
+                          onClick={() => setFocusMode(true)}
+                          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium bg-white/60 text-deep-earth border border-sand/40 hover:bg-white/80 transition-all"
+                        >
+                          <Focus size={12} />
+                          Focus view
+                        </button>
                       </div>
-                      <MarkdownRenderer content={analysis.feedback} />
+                      {stepByStep ? (
+                        <StepByStepFeedback feedback={analysis.feedback} />
+                      ) : (
+                        <MarkdownRenderer content={analysis.feedback} />
+                      )}
                     </div>
 
                     {analysis.skillLevel && (
@@ -756,6 +806,28 @@ function AppContent() {
 
       <AccessibilityPanel open={accessibilityOpen} onClose={() => setAccessibilityOpen(false)} />
       <AchievementBadge open={achievementsOpen} onClose={() => setAchievementsOpen(false)} />
+      <LearningProfileSelector open={profileOpen} onClose={() => setProfileOpen(false)} />
+
+      <SensoryCheckIn
+        show={checkInShow}
+        onSkip={() => { setCheckInShow(false); handleAnalyze(); }}
+        onDone={(_mood: Mood) => { setCheckInShow(false); handleAnalyze(); }}
+      />
+
+      <FocusMode active={focusMode} title="Focused Feedback" onClose={() => setFocusMode(false)}>
+        {hasResult && analysis.feedback && (
+          <div className="space-y-6">
+            <AudioNarration text={analysis.feedback} />
+            {stepByStep ? (
+              <StepByStepFeedback feedback={analysis.feedback} />
+            ) : (
+              <div className="bg-white/80 rounded-2xl border border-sand/40 p-6">
+                <MarkdownRenderer content={analysis.feedback} />
+              </div>
+            )}
+          </div>
+        )}
+      </FocusMode>
     </div>
   );
 }
@@ -765,11 +837,13 @@ export default function App() {
     <SeasonProvider>
       <MediumProvider>
         <AccessibilityProvider>
-          <AchievementProvider>
-            <RewardProvider>
-              <AppContent />
-            </RewardProvider>
-          </AchievementProvider>
+          <LearningProfileProvider>
+            <AchievementProvider>
+              <RewardProvider>
+                <AppContent />
+              </RewardProvider>
+            </AchievementProvider>
+          </LearningProfileProvider>
         </AccessibilityProvider>
       </MediumProvider>
     </SeasonProvider>

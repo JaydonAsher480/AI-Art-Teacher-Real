@@ -350,7 +350,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // ---- Mode: Artwork analysis (default) ----
-    const { imageBase64, mimeType, preferredMedium } = body;
+    const { imageBase64, mimeType, preferredMedium, profilePrompt } = body;
     if (!imageBase64) {
       return new Response(JSON.stringify({ error: "No image provided" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -388,6 +388,9 @@ Deno.serve(async (req: Request) => {
     let systemPrompt = SYSTEM_PROMPT_BASE;
     if (preferredMedium && preferredMedium !== "none" && preferredMedium !== "") {
       systemPrompt += buildMediumPrompt(preferredMedium);
+    }
+    if (profilePrompt && typeof profilePrompt === "string" && profilePrompt.trim()) {
+      systemPrompt += "\n\nIMPORTANT - NEURODIVERGENT LEARNER ACCOMMODATION:\n" + profilePrompt + "\n\nFollow these accommodation guidelines as strictly as you follow the output format.";
     }
     systemPrompt += OUTPUT_FORMAT;
 
