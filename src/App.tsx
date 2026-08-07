@@ -84,7 +84,7 @@ const API_URL = import.meta.env.VITE_SUPABASE_URL;
 const API_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 function AppContent() {
-  const { tokens, unlocks, addTokens, subtractTokens, activeBackground, purchasedBackgrounds } = useReward();
+  const { tokens, unlocks, addTokens, subtractTokens, activeBackground, purchasedBackgrounds, showcaseMode, toggleShowcaseMode } = useReward();
   const { season } = useSeason();
   const { medium } = useMedium();
   const portfolio = usePortfolio();
@@ -439,6 +439,21 @@ function AppContent() {
                 <span className="hidden sm:inline">Shop</span>
               </button>
               <TokenHud />
+              <button
+                onClick={toggleShowcaseMode}
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-full px-3.5 py-2 transition-all border ${
+                  showcaseMode
+                    ? "bg-gradient-to-r from-accent-sage to-accent-sky text-white border-transparent shadow-glow-sage"
+                    : isWinter
+                      ? "bg-white/20 text-cream hover:bg-white/30 border-white/20"
+                      : "bg-white/60 text-deep-earth hover:bg-white/80 border-sand/40"
+                }`}
+                aria-label="Toggle showcase mode"
+                title={showcaseMode ? "Showcase mode ON — unlimited tokens" : "Enable showcase mode (unlimited tokens)"}
+              >
+                <Trophy size={14} />
+                <span className="hidden sm:inline">{showcaseMode ? "Showcase ON" : "Showcase"}</span>
+              </button>
             </div>
           </div>
         </header>

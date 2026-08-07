@@ -30,6 +30,8 @@ interface RewardContextValue {
   purchasedBackgrounds: ShopBackground[];
   purchasedItems: ShopItem[];
   activeBackground: ShopBackground | null;
+  showcaseMode: boolean;
+  toggleShowcaseMode: () => void;
   addTokens: (amount: number, reason: string) => void;
   subtractTokens: (amount: number, reason: string) => void;
   spendTokens: (amount: number, reason: string) => boolean;
@@ -127,6 +129,23 @@ export function RewardProvider({ children }: { children: ReactNode }) {
   });
 
   const [newlyUnlocked, setNewlyUnlocked] = useState<string | null>(null);
+  const [showcaseMode, setShowcaseMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("atelier_showcase_mode") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("atelier_showcase_mode", String(showcaseMode));
+    } catch {
+      // ignore
+    }
+  }, [showcaseMode]);
+
+  const toggleShowcaseMode = useCallback(() => setShowcaseMode((v) => !v), []);
 
   useEffect(() => {
     try {
@@ -155,17 +174,20 @@ export function RewardProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // subtractTokens CAN go negative — used only for AI penalty
+  // In showcase mode, this is a no-op
   const subtractTokens = useCallback((amount: number, _reason: string) => {
-    if (amount <= 0) return;
+    if (amount <= 0 || showcaseMode) return;
     setState((prev) => ({
       ...prev,
       tokens: prev.tokens - amount,
       lastEarnedAmount: -amount,
     }));
-  }, []);
+  }, [showcaseMode]);
 
   // spendTokens floors at 0 — returns false if insufficient balance
+  // In showcase mode, always succeeds without deducting
   const spendTokens = useCallback((amount: number, _reason: string): boolean => {
+    if (showcaseMode) return true;
     let success = false;
     setState((prev) => {
       if (prev.tokens < amount) return prev;
@@ -173,37 +195,37 @@ export function RewardProvider({ children }: { children: ReactNode }) {
       return { ...prev, tokens: prev.tokens - amount, lastEarnedAmount: -amount };
     });
     return success;
-  }, []);
+  }, [showcaseMode]);
 
   const purchaseBackground = useCallback((bg: ShopBackground, cost: number): boolean => {
     let success = false;
     setState((prev) => {
       if (prev.purchasedBackgrounds.includes(bg)) { success = true; return prev; }
-      if (prev.tokens < cost) return prev;
+      if (!showcaseMode && prev.tokens < cost) return prev;
       success = true;
       return {
         ...prev,
-        tokens: prev.tokens - cost,
+        tokens: showcaseMode ? prev.tokens : prev.tokens - cost,
         purchasedBackgrounds: [...prev.purchasedBackgrounds, bg],
         activeBackground: bg,
       };
     });
     return success;
-  }, []);
+  }, [showcaseMode]);
 
   const purchaseItem = useCallback((item: ShopItem, cost: number): boolean => {
     let success = false;
     setState((prev) => {
-      if (prev.tokens < cost) return prev;
+      if (!showcaseMode && prev.tokens < cost) return prev;
       success = true;
       return {
         ...prev,
-        tokens: prev.tokens - cost,
+        tokens: showcaseMode ? prev.tokens : prev.tokens - cost,
         purchasedItems: [...prev.purchasedItems, item],
       };
     });
     return success;
-  }, []);
+  }, [showcaseMode]);
 
   const setActiveBackground = useCallback((bg: ShopBackground | null) => {
     setState((prev) => ({ ...prev, activeBackground: bg }));
@@ -218,7 +240,7 @@ export function RewardProvider({ children }: { children: ReactNode }) {
 
   return (
     <RewardContext.Provider value={{
-      tokens: state.tokens,
+      tokens: showcaseMode ? 99999 : state.tokens,
       totalEarned: state.totalEarned,
       unlocks: state.unlocks,
       lastEarnedAmount: state.lastEarnedAmount,
@@ -226,6 +248,8 @@ export function RewardProvider({ children }: { children: ReactNode }) {
       purchasedBackgrounds: state.purchasedBackgrounds,
       purchasedItems: state.purchasedItems,
       activeBackground: state.activeBackground,
+      showcaseMode,
+      toggleShowcaseMode,
       addTokens,
       subtractTokens,
       spendTokens,
