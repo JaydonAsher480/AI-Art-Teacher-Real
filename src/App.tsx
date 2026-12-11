@@ -15,6 +15,8 @@ import TokenShop from "@/components/TokenShop";
 import PreferredMediumSelector from "@/components/PreferredMediumSelector";
 import MasterpieceModal from "@/components/MasterpieceModal";
 import Portfolio from "@/components/Portfolio";
+import Competitions, { type SubmitRequest } from "@/components/Competitions";
+import { useCompetitions } from "@/hooks/useCompetitions";
 import CritiquePinsOverlay from "@/components/CritiquePinsOverlay";
 import AccessibilityPanel from "@/components/AccessibilityPanel";
 import AudioNarration from "@/components/AudioNarration";
@@ -88,10 +90,11 @@ function AppContent() {
   const { season } = useSeason();
   const { medium } = useMedium();
   const portfolio = usePortfolio();
+  const competitions = useCompetitions();
   const { sensoryMode, fontSize, fontFamily, contrast } = useAccessibility();
   const { recordUpload, recordFollowup } = useAchievements();
   const { profile, feedbackStyle, detailLevel, pacingEnabled, positiveFirst, oneThingAtATime, plainLanguage, customNote } = useLearningProfile();
-  const [view, setView] = useState<"studio" | "gallery">("studio");
+  const [view, setView] = useState<"studio" | "gallery" | "competitions">("studio");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisState>(INITIAL_STATE);
@@ -104,6 +107,48 @@ function AppContent() {
   const [focusMode, setFocusMode] = useState(false);
   const [checkInShow, setCheckInShow] = useState(false);
   const [stepByStep, setStepByStep] = useState(false);
+  const [votedIds, setVotedIds] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("atelier-voted-submissions") ?? "[]") as string[];
+    } catch {
+      return [];
+    }
+  });
+
+  const handleVote = useCallback((submissionId: string) => {
+    if (votedIds.includes(submissionId)) return;
+    competitions.voteSubmission(submissionId).then((ok) => {
+      if (ok) {
+        setVotedIds((prev) => {
+          const next = [...prev, submissionId];
+          try { localStorage.setItem("atelier-voted-submissions", JSON.stringify(next)); } catch { /* storage unavailable */ }
+          return next;
+        });
+      }
+    });
+  }, [competitions, votedIds]);
+
+  const handleCompetitionSubmit = useCallback(
+    async (req: SubmitRequest, meta: { title: string; artistName: string; note: string }) => {
+      const entry = portfolio.entries.find((e) => e.id === req.portfolioEntryId);
+      if (!entry) return false;
+      const saved = await competitions.submitToCompetition(
+        {
+          portfolioEntryId: entry.id,
+          title: meta.title,
+          artistName: meta.artistName,
+          note: meta.note,
+          imageUrl: entry.image_url,
+          skillLevel: entry.skill_level,
+          tokensEarned: entry.tokens_earned,
+          medium: entry.medium,
+        },
+        req.competitionId
+      );
+      return saved !== null;
+    },
+    [portfolio.entries, competitions]
+  );
 
   const profilePromptString = buildProfilePromptString({ profile, feedbackStyle, detailLevel, pacingEnabled, positiveFirst, oneThingAtATime, plainLanguage, customNote });
 
@@ -391,6 +436,17 @@ function AppContent() {
                     </span>
                   )}
                 </button>
+                <button
+                  onClick={() => setView("competitions")}
+                  className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-full px-3 py-1.5 transition-all ${
+                    view === "competitions"
+                      ? "bg-gradient-to-r from-accent-amber to-accent-coral text-white shadow-sticker"
+                      : "text-muted-brown hover:text-deep-earth"
+                  }`}
+                >
+                  <Trophy size={13} />
+                  <span className="hidden sm:inline">Competitions</span>
+                </button>
               </div>
               <button
                 onClick={() => setProfileOpen(true)}
@@ -496,6 +552,45 @@ function AppContent() {
                   Upload new artwork
                 </button>
               </div>
+            </section>
+          ) : view === "competitions" ? (
+            <section className="max-w-4xl mx-auto">
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="text-center mb-10"
+              >
+                <div className="inline-flex items-center gap-2 bg-gradient-to-r from-pastel-amber/50 to-pastel-rose/50 border border-accent-amber/30 rounded-full px-4 py-1.5 mb-4">
+                  <Trophy size={14} className="text-accent-amber-deep" />
+                  <p className="text-accent-amber-deep text-xs font-semibold uppercase tracking-[0.15em]">
+                    Atelier Competitions
+                  </p>
+                </div>
+                <h2 className="font-display text-3xl sm:text-4xl font-bold text-deep-earth mb-3">
+                  Themed Challenges
+                </h2>
+                <p className="text-muted-brown max-w-xl mx-auto">
+                  Enter your gallery pieces into themed competitions, win token prizes, and vote for the community favorites.
+                </p>
+              </motion.div>
+
+              <Competitions
+                competitions={competitions.competitions}
+                submissions={competitions.submissions}
+                portfolio={portfolio.entries.map((e) => ({
+                  id: e.id,
+                  image_url: e.image_url,
+                  skill_level: e.skill_level,
+                  tokens_earned: e.tokens_earned,
+                  medium: e.medium,
+                }))}
+                loading={competitions.loading}
+                error={competitions.error}
+                onSubmit={handleCompetitionSubmit}
+                onVote={handleVote}
+                votedIds={votedIds}
+                onDeleteSubmission={competitions.deleteSubmission}
+              />
             </section>
           ) : (
             <>
